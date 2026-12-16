@@ -84,6 +84,19 @@ blockquote p {
     margin-bottom: 8px;
 }
 
+cite a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+p.ps {
+    margin-top: 40px;
+    font-size: 17px;
+    line-height: 26px;
+    color: #6b6b6b;
+}
+
 cite {
     font-size: 15px;
     font-style: normal;
