@@ -7,7 +7,14 @@
     <title>thinkmine - distraction-free writing</title>
     <meta name="description"
         content="a minimalist writing app for deep thinking. no distractions. just you and your thoughts.">
-    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <meta property="og:title" content="thinkmine - distraction-free writing">
+    <meta property="og:description" content="a minimalist writing app for deep thinking. no distractions. just you and your thoughts.">
+    <meta property="og:url" content="https://raiyaanlikesbread.tech/thinkmine/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://raiyaanlikesbread.tech/thinkmine/screenshot.png">
+    <meta name="twitter:card" content="summary_large_image">
 
     <!-- Google Analytics -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-81150PKN2F"></script>
@@ -29,10 +36,15 @@
 </head>
 
 <body>
-    <nav>
-        <a href="/">home</a>
-        <a href="/thinkmine">thinkmine</a>
-    </nav>
+    <div class="header-container">
+        <div class="site-identity">
+            <span class="site-name">raiyaan</span>
+        </div>
+        <nav>
+            <a href="/">home</a>
+            <a href="/thinkmine">thinkmine</a>
+        </nav>
+    </div>
 
     <main>
         <h1>thinkmine</h1>
@@ -40,9 +52,9 @@
         <p>a place to think without distractions.</p>
 
         <!-- Video appears right after tagline -->
-        <div style="margin: 2rem 0;">
-            <video controls style="max-width: 100%; width: 800px; border-radius: 8px;">
-                <source src="demo.mp4" type="video/mp4">
+        <div class="media">
+            <video controls preload="metadata">
+                <source src="demo.mp4#t=0.1" type="video/mp4">
                 Your browser does not support the video tag.
             </video>
         </div>
@@ -52,8 +64,8 @@
                 class="download-btn" onclick="trackDownload()">
                 download for windows
             </a>
-            <p class="version">version 1.0.0 • free • 56mb</p>
-            <p style="font-size: 0.9em; color: #666; margin-top: 0.5rem;">windows will show a security warning because
+            <p class="version">version 1.0.0 • free • 51mb</p>
+            <p class="note">windows will show a security warning because
                 the app isn't signed. just click "more info" then "run anyway" — it's safe, promise :)</p>
         </div>
 
@@ -67,14 +79,12 @@
         <p>pretty much nothing...thats the best part :p</p>
 
         <img src="screenshot.png" alt="ThinkMine interface showing clean writing environment"
-            style="max-width: 100%; margin: 2rem 0; border-radius: 8px;">
+            class="media">
 
         <h2>insp. by farza</h2>
         <p>check him out and his version 'freewrite' for mac</p>
         <p><a href="https://x.com/FarzaTV" target="_blank">@FarzaTV on X</a></p>
     </main>
-
-    <script src="../script.js"></script>
 </body>
 
 </html>
