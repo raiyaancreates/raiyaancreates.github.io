@@ -162,6 +162,24 @@ blockquote {
     opacity: 0.6;
 }
 
+.note {
+    font-size: 14px;
+    color: #666;
+    margin-top: 8px;
+}
+
+/* Video / images */
+.media {
+    margin: 32px 0;
+}
+
+video,
+img.media {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+}
+
 /* Mobile */
 @media (max-width: 600px) {
     body {
