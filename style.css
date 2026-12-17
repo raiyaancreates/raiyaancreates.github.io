@@ -172,6 +172,16 @@ p.contact {
     margin-top: 0;
 }
 
+/* live demo embed (driverless trackdrive) */
+iframe.demo {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    height: 860px;
+    border: 1px solid var(--line);
+    margin: 0 0 30px;
+}
+
 /* thinkmine page */
 video,
 img.media {
