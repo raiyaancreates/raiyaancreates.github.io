@@ -121,31 +121,26 @@ figcaption {
 
 .pair {
     display: flex;
+    align-items: flex-start;
     gap: 10px;
     margin: 4px 0 36px;
 }
 
+/* each item's flex value is its width/height ratio, so a row shares one height and nothing is cropped */
 .pair img,
 .pair figure {
-    width: calc(50% - 5px);
-    height: 300px;
-    object-fit: cover;
+    min-width: 0;
+    width: 100%;
+    height: auto;
     border-radius: 6px;
+}
+
+.pair figure {
+    margin: 0;
 }
 
 .pair.wide {
     margin-top: -26px;
-}
-
-.pair.wide figure {
-    margin: 0;
-    height: auto;
-}
-
-.pair.wide img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
 }
 
 /* Stuff page */
@@ -225,9 +220,5 @@ img.media {
 
     h1 {
         font-size: 26px;
-    }
-
-    .pair img {
-        height: 200px;
     }
 }
