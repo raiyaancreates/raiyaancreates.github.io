@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>allegedly</title>
+    <meta name="claude:search" content="A daily browser game about national stereotypes. It makes ten claims such as 'these people allegedly can't go a day without fish', the player types a country, and real statistics decide how true it is as a percentage. Flat bright colours, huge type, a bar for every country in the world.">
+    <meta name="description" content="ten stereotypes a day. name a country, find out how true it is.">
+    <meta property="og:title" content="allegedly">
+    <meta property="og:description" content="ten stereotypes a day. name a country, find out how true it is.">
+    <meta property="og:image" content="https://raiyaanlikesbread.tech/images/allegedly.png">
+    <meta property="og:url" content="https://raiyaanlikesbread.tech/allegedly/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root { color-scheme: light; --bg: #ffd400; --ink: #111; --soft: rgba(17, 17, 17, .68); }
+        * { box-sizing: border-box; min-width: 0; }
+        [hidden] { display: none !important; }
+        html { background: var(--bg); }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg);
+            color: var(--ink); font: 500 16px/1.4 Inter, system-ui, sans-serif; overflow-x: clip; transition: background .35s; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 10px 24px 0; }
+        header b { font-weight: 700; }
+        nav { display: flex; gap: 16px; align-items: center; }
+        a, .link { color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0;
+            padding: 11px 0; cursor: pointer; }
+        main { flex: none; display: flex; flex-direction: column; width: 100%; max-width: 1000px; margin: 0 auto; padding: 14px 24px 24px; }
+        h1 { margin: 0; font-weight: 800; font-size: clamp(34px, 9.4vw, 84px); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+        h1 span { opacity: .5; }
+        .soft { color: var(--soft); margin: 0; }
+        form { position: relative; margin-top: clamp(18px, 4vh, 44px); }
+        input { width: 100%; font: 700 clamp(24px, 6vw, 44px)/1.2 Inter, system-ui, sans-serif; letter-spacing: -.03em; color: var(--ink);
+            background: none; border: 0; border-bottom: 4px solid var(--ink); border-radius: 0; padding: 8px 60px 10px 0; outline: none; }
+        input::placeholder { color: var(--ink); opacity: .38; }
+        #go { position: absolute; right: 0; top: 6px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--ink);
+            color: var(--bg); font: 700 22px/1 Inter, sans-serif; cursor: pointer; }
+        #list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; min-height: 44px; }
+        #list button, .btn { font: 700 16px/1 Inter, sans-serif; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 2px solid var(--ink);
+            background: none; color: var(--ink); cursor: pointer; }
+        #list button.on, .btn.full { background: var(--ink); color: var(--bg); }
+        :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+        input:focus-visible { outline: none; }
+        #note { min-height: 1.4em; margin-top: 10px; font-weight: 700; }
+        .shake { animation: shake .3s; }
+        @keyframes shake { 25% { transform: translateX(-9px); } 50% { transform: translateX(7px); } 75% { transform: translateX(-4px); } }
+        /* the answer */
+        .shown h1 { font-size: clamp(22px, 5.4vw, 40px); letter-spacing: -.035em; }
+        #pct { font-weight: 800; font-size: clamp(110px, min(40vw, 32vh), 280px); line-height: .86; letter-spacing: -.075em; margin: 20px 0 0 -.04em;
+            font-variant-numeric: tabular-nums; }
+        #pct small { font-size: .42em; letter-spacing: -.03em; margin-left: .06em; }
+        #pct.slam { animation: slam .34s cubic-bezier(.2, 1.6, .4, 1); }
+        @keyframes slam { from { transform: scale(1.16) rotate(-2deg); } }
+        #verdict { font: 800 clamp(22px, 5.4vw, 34px)/1.1 Inter, sans-serif; letter-spacing: -.035em; margin: 14px 0 8px; }
+        #fact { max-width: 34em; margin: 0; }
+        #tail { opacity: 0; transition: opacity .3s; display: flex; flex-direction: column; align-items: flex-start; }
+        #tail.in { opacity: 1; }
+        #next { margin-top: 16px; }
+        #chart { display: block; width: 100vw; flex: 1 1 130px; min-height: 130px; height: 130px; max-height: 420px; margin-top: auto; }
+        /* the end */
+        #rows { list-style: none; margin: 22px 0; padding: 0; border-top: 2px solid var(--ink); }
+        #rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 9px 0; border-bottom: 2px solid var(--ink); }
+        #rows b { font-weight: 700; } #rows .n { font-weight: 800; font-variant-numeric: tabular-nums; }
+        #rows .q { grid-column: 1; font-size: 14px; color: var(--soft); }
+        .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+        #about { font-size: 14px; color: var(--soft); max-width: 40em; margin: 0; } #about a { padding: 0; }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+    </style>
+    <script data-goatcounter="https://raiyaanlikesbread.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+
+<body>
+    <header>
+        <b id="where">allegedly</b>
+        <nav>
+            <button class="link" id="snd" type="button">mute</button>
+            <a href="/stuff/">back</a>
+        </nav>
+    </header>
+    <main id="game">
+        <h1><span>these people allegedly</span> <em id="claim" style="font-style:normal"></em></h1>
+        <form id="form" autocomplete="off">
+            <input id="who" type="text" placeholder="name a country" aria-label="name a country" autocapitalize="none" autocorrect="off"
+                spellcheck="false" enterkeyhint="go">
+            <button id="go" aria-label="answer">→</button>
+            <div id="list"></div>
+            <p id="note" role="status"></p>
+        </form>
+        <div id="shown" hidden>
+            <div id="pct"><span id="num">0</span><small>%</small></div>
+            <div id="tail">
+                <p id="verdict"></p>
+                <p id="fact" class="soft"></p>
+                <button class="btn full" id="next" type="button">next</button>
+            </div>
+        </div>
+    </main>
+    <canvas id="chart" aria-hidden="true"></canvas>
+    <main id="end" hidden>
+        <p class="soft" id="endday"></p>
+        <div id="pct2" style="font-weight:800;font-size:clamp(110px,34vw,240px);line-height:.9;letter-spacing:-.075em"></div>
+        <h1 id="title" style="margin-top:10px"></h1>
+        <p class="soft" id="line" style="margin-top:12px"></p>
+        <div class="row">
+            <button class="btn full" id="share" type="button">share</button>
+            <button class="btn" id="more" type="button">10 more</button>
+        </div>
+        <ul id="rows"></ul>
+        <p id="about">100% means no country on earth does it more. numbers come from the <a href="https://www.fao.org/faostat/">FAO</a>,
+            <a href="https://ourworldindata.org">Our World in Data</a>, the <a href="https://data.worldbank.org">World Bank</a> and
+            <a href="https://en.wikipedia.org">Wikipedia</a>. food is how much gets sold or served, not how much gets eaten. the vibes rounds
+            have no data behind them at all, that's just the internet talking. it's all love.</p>
+    </main>
+    <script src="countries.js"></script>
+    <script>
+    {
+        const $ = id => document.getElementById(id), body = document.body;
+        const COLORS = ['#ffd400', '#ff9ccb', '#7fd0ff', '#ff8a4c', '#b9ee4f', '#c9adff', '#55e0b4', '#ff7d7d', '#ffc08a', '#9fe3e8'];
+        const TITLES = [[90, 'certified menace', 'you should not know this much.'], [80, 'professional generaliser', 'scarily good at this. do not bring it up at dinner.'],
+            [68, 'accurate but rude', 'you were right. it still wasn\'t nice.'], [55, 'confidently half right', 'like most people with an opinion.'],
+            [40, 'just saying things', 'loud, and mostly wrong.'], [0, 'a good person, sadly', 'not a single prejudice in there. terrible score.']];
+        const VERDICTS = [[100, 'nobody on earth does it more.'], [90, 'scarily true.'], [75, 'yeah, that checks out.'], [55, 'kind of true.'], [35, 'half true at best.'],
+            [15, 'where did you get that from.'], [0, 'that\'s just slander.']];
+        const pick = (table, n) => table.find(r => n >= r[0]);
+        const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
+
+        // ---- the country box
+        const clean = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/^ *(the|those|these) /, '').replace(/ +/g, ' ').trim();
+        const words = [];                                            // [spelling, code]
+        for (const [code, [name, ...also]] of Object.entries(COUNTRIES)) for (const w of [name, ...also]) words.push([clean(w), code]);
+        const nameOf = code => COUNTRIES[code][0].toLowerCase();
+        function find(text) {
+            const t = clean(text), tries = [t, t.replace(/s$/, ''), t.replace(/ (people|ppl|person|guys)$/, '')], out = [];
+            if (!t) return out;
+            const add = test => { for (const [w, c] of words) if (!out.includes(c) && test(w)) out.push(c); };
+            add(w => tries.includes(w));
+            if (out.length) out.exact = true;
+            add(w => w.startsWith(t)); add(w => w.includes(' ' + t));
+            if (!out.length && t.length > 3) {                       // typos
+                const near = words.map(([w, c]) => [distance(tries[1], w), c]).filter(([d]) => d <= (t.length > 6 ? 2 : 1)).sort((a, b) => a[0] - b[0]);
+                for (const [, c] of near) if (!out.includes(c)) out.push(c);
+            }
+            return out;
+        }
+        function distance(a, b) {
+            if (Math.abs(a.length - b.length) > 2) return 9;
+            let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+            for (let i = 1; i <= a.length; i++) {
+                const next = [i];
+                for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+                row = next;
+            }
+            return row[b.length];
+        }
+
+        // ---- which ten
+        const now = new Date(), day = Math.max(1, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2026, 11, 26)) / 864e5) + 1);
+        const random = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+        const shuffled = (list, seed) => { const a = [...list], r = random(seed); for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+        let facts = [], vibes = [], all = new Map();
+        const PAIRS = [['work', 'clockout'], ['rain', 'dry'], ['crowd', 'empty'], ['bed', 'iphone'], ['hot', 'cold'], ['alcohol', 'beer']];
+        const opposite = ids => PAIRS.some(p => p.every(x => ids.includes(x)));
+        function deal(list, n, d, salt) {                            // walk through a shuffled deck, so nothing repeats until it runs out
+            const rounds = Math.floor(list.length / n), at = (d - 1) % rounds * n, clash = deck => Array.from({ length: rounds }, (_, i) => deck.slice(i * n, i * n + n)).some(opposite);
+            let seed = Math.floor((d - 1) / rounds) * 7919 + salt, deck = shuffled(list, seed);
+            while (clash(deck)) deck = shuffled(list, seed += 101);
+            return deck.slice(at, at + n);
+        }
+        function today(d) {
+            const f = deal(facts, 8, d, 31), v = deal(vibes, 2, d, 7);
+            if (d === 1) f.sort((a, b) => (b === 'fish') - (a === 'fish'));
+            return [...f.slice(0, 4), v[0], ...f.slice(4), v[1]];
+        }
+
+        // ---- scoring
+        function board(q) {                                          // every country with a number, least true first
+            const list = q.vibe ? CODES.map(c => [c, q.v[c] ?? 10]) : CODES.map((c, i) => [c, q.v[i]]).filter(x => x[1] !== null);
+            return list.sort((a, b) => q.low ? b[1] - a[1] : a[1] - b[1]);
+        }
+        function score(q, code, list) {
+            const v = list.find(x => x[0] === code)[1];
+            if (q.vibe) return v;
+            const under = list.filter(x => q.low ? x[1] > v : x[1] < v).length, top = v === list[list.length - 1][1];
+            return top ? 100 : Math.min(99, Math.round(under / (list.length - 1) * 100));
+        }
+        const pretty = v => v >= 1e6 ? +(v / 1e6).toFixed(1) + ' million' : v.toLocaleString('en');
+
+        // ---- sound
+        let ac = null, muted = !!store.get('allegedly.mute');
+        function beep(f, len, vol, type = 'triangle', to = f) {
+            if (muted) return;
+            try {
+                ac ??= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+                const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+                o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(ac.destination); o.start(); o.stop(t + len);
+            } catch { }
+        }
+        const label = () => $('snd').textContent = muted ? 'unmute' : 'mute';
+        $('snd').onclick = () => { muted = !muted; store.set('allegedly.mute', muted); label(); }; label();
+
+        // ---- the bars: one for every country
+        const cv = $('chart'), cx = cv.getContext('2d');
+        let bars = null;
+        function heights(q, list) {
+            let v = list.map(x => x[1]); const lo = Math.min(...v), hi = Math.max(...v), mid = [...v].sort((a, b) => a - b)[v.length >> 1];
+            if (q.low && lo > 0 && hi / mid > 4) v = v.map(Math.log);
+            const a = q.low || lo < 0 || lo > hi * .5 ? Math.min(...v) : 0, b = Math.max(...v);
+            return v.map(x => { const t = (x - a) / (b - a || 1); return .03 + .97 * (q.low ? 1 - t : t); });
+        }
+        function draw(lit) {                                         // lit: how many bars the sweep has passed
+            const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(3, devicePixelRatio || 1);
+            if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+            cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, w, h);
+            if (!bars) return;
+            const n = bars.h.length, step = w / n, top = 46, room = h - top, gap = step > 4 ? 1 : 0;
+            bars.h.forEach((v, i) => { cx.fillStyle = i <= lit ? '#111' : 'rgba(17,17,17,.16)'; cx.fillRect(i * step, h - v * room, step - gap + (gap ? 0 : .4), v * room); });
+            const i = Math.min(bars.at, Math.floor(lit)), done = lit >= bars.at, x = (i + .5) * step, bw = Math.max(4, step - gap);
+            cx.fillStyle = '#fff'; cx.fillRect(Math.min(w - bw, Math.max(0, x - bw / 2)), h - bars.h[i] * room, bw, bars.h[i] * room);
+            if (!done) return;
+            const y = h - bars.h[i] * room;
+            cx.font = '700 15px Inter, system-ui, sans-serif'; cx.fillStyle = '#111'; cx.textBaseline = 'alphabetic';
+            const tw = cx.measureText(bars.name).width, lx = Math.max(24, Math.min(w - tw - 24, x - tw / 2));
+            let ly = y - 12;                                         // sit above whichever neighbours the name covers
+            bars.h.forEach((v, k) => { const bx = k * step; if (bx > lx - 6 && bx < lx + tw + 6) ly = Math.min(ly, h - v * room - 12); });
+            cx.fillText(bars.name, lx, ly); cx.fillRect(Math.max(0, Math.min(w - 2, x - 1)), ly + 5, 2, Math.max(0, y - ly - 5));
+        }
+
+        // ---- the game
+        let game = null, busy = false, choice = 0, found = [], sweep = 0;
+        function start(ids, saved, extra) {
+            game = { ids, got: saved || [], extra };
+            $('end').hidden = true;
+            if (game.got.length >= ids.length) finish(); else ask();
+        }
+        function ask() {
+            cancelAnimationFrame(sweep); busy = false; bars = null;
+            const i = game.got.length, q = all.get(game.ids[i]);
+            body.style.setProperty('--bg', COLORS[(i + (game.extra ? 5 : 0)) % 10]);
+            $('where').textContent = `allegedly ${i + 1}/${game.ids.length}`;
+            $('game').hidden = false; $('game').classList.remove('shown'); $('claim').textContent = q.q + '.';
+            $('form').hidden = false; $('shown').hidden = true; $('tail').classList.remove('in'); cv.hidden = true;
+            $('who').value = ''; $('note').textContent = q.vibe ? 'vibes round. no data exists for this.' : ''; suggest();
+            window.scrollTo(0, 0); $('who').focus({ preventScroll: true });
+        }
+        function suggest() {
+            const used = game.got.map(g => g[0]); found = find($('who').value).filter(c => !used.includes(c)).slice(0, 4); choice = 0;
+            $('list').replaceChildren(...found.map((c, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = nameOf(c); b.className = i ? '' : 'on'; b.onclick = () => answer(c); return b; }));
+        }
+        function complain(text) {
+            $('note').textContent = text; $('form').classList.remove('shake'); void $('form').offsetWidth; $('form').classList.add('shake'); beep(150, .16, .12, 'square', 90); $('who').focus();
+        }
+        $('who').oninput = () => { suggest(); if ($('who').value) $('note').textContent = ''; };
+        $('who').onkeydown = e => {
+            const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!move || !found.length) return;
+            e.preventDefault(); choice = (choice + move + found.length) % found.length;
+            [...$('list').children].forEach((b, i) => b.className = i === choice ? 'on' : '');
+        };
+        $('form').onsubmit = e => {
+            e.preventDefault(); const t = $('who').value.trim();
+            if (!t) return complain('name a country. any country.');
+            const top = find(t);
+            if (top.exact && game.got.some(g => g[0] === top[0])) return complain(`you already used ${nameOf(top[0])} this round.`);
+            if (!found.length) return complain(top.length ? `you already used ${nameOf(top[0])} this round.` : 'that is not a country. allegedly.');
+            answer(found[choice]);
+        };
+        function answer(code) {
+            if (busy) return;
+            const q = all.get(game.ids[game.got.length]), list = board(q), at = list.findIndex(x => x[0] === code);
+            if (at < 0) { $('who').value = ''; suggest(); return complain(`nobody has measured that in ${nameOf(code)}. try another.`); }
+            busy = true; const pct = score(q, code, list), best = list[list.length - 1];
+            game.got.push([code, pct]); if (!game.extra) store.set('allegedly.day', { day, got: game.got });
+            $('who').blur(); $('form').hidden = true; $('shown').hidden = false; $('game').classList.add('shown'); cv.hidden = false;
+            $('verdict').textContent = pick(VERDICTS, pct)[1];
+            if (q.vibe) $('fact').textContent = `${q.why} (vibes, not data.)`;
+            else {
+                const say = v => q.u.replace('{}', pretty(v)), mine = list[at][1];
+                $('fact').textContent = `${nameOf(code)}: ${say(mine)}. ` + (pct === 100 ? '' : `number one is ${nameOf(best[0])} with ${pretty(best[1])}. `) + `(${q.s})`;
+            }
+            $('next').textContent = game.got.length === game.ids.length ? 'see how bad you are' : 'next';
+            bars = { h: heights(q, list), at, name: nameOf(code) };
+            const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, len = calm ? 1 : 650 + 900 * at / list.length; let t0 = 0, last = -1;
+            const step = t => {
+                t0 ||= t; const p = Math.min(1, (t - t0) / len), e = 1 - (1 - p) ** 3;
+                $('num').textContent = Math.round(pct * e); draw(p < 1 ? at * e : at);
+                const tick = Math.floor(e * 26); if (tick !== last && p < 1) { last = tick; beep(220 + 660 * e * pct / 100, .04, .05); }
+                if (p < 1) return sweep = requestAnimationFrame(step);
+                $('pct').classList.remove('slam'); void $('pct').offsetWidth; $('pct').classList.add('slam'); $('tail').classList.add('in'); $('next').focus({ preventScroll: true });
+                if (pct >= 75) { beep(523, .3, .12); setTimeout(() => beep(784, .45, .12), 90); } else if (pct >= 35) beep(330, .3, .12); else beep(200, .5, .14, 'sawtooth', 70);
+                navigator.vibrate?.(pct >= 75 ? [30, 40, 60] : 25);
+            };
+            sweep = requestAnimationFrame(step);
+        }
+        $('next').onclick = () => { if (!$('tail').classList.contains('in')) return; game.got.length >= game.ids.length ? finish() : ask(); };
+        addEventListener('resize', () => { if (!cv.hidden && $('tail').classList.contains('in')) draw(bars.at); });
+
+        const total = () => Math.round(game.got.reduce((s, g) => s + g[1], 0) / game.got.length);
+        function finish() {
+            const n = total(), t = pick(TITLES, n);
+            cancelAnimationFrame(sweep); $('game').hidden = true; cv.hidden = true; $('end').hidden = false; body.style.setProperty('--bg', COLORS[0]);
+            $('where').textContent = 'allegedly'; $('endday').textContent = game.extra ? 'just for fun, this one doesn\'t count. you are allegedly' : `day ${day}. you are allegedly`;
+            $('pct2').textContent = n + '%'; $('title').textContent = t[1] + '.'; $('line').textContent = t[2] + (game.extra ? '' : ' new ten tomorrow.'); $('share').textContent = 'share';
+            $('rows').replaceChildren(...game.got.map(([c, p], i) => {
+                const li = document.createElement('li'), a = document.createElement('b'), b = document.createElement('span'), q = document.createElement('span');
+                a.textContent = nameOf(c); b.textContent = p + '%'; b.className = 'n'; q.textContent = all.get(game.ids[i]).q; q.className = 'q'; li.append(a, b, q); return li;
+            }));
+            window.scrollTo(0, 0);
+        }
+        $('more').onclick = () => { let s = Math.random() * 1e9 | 0; while (opposite(shuffled(facts, s).slice(0, 8))) s++; const f = shuffled(facts, s).slice(0, 8), v = shuffled(vibes, s).slice(0, 2); start([...f.slice(0, 4), v[0], ...f.slice(4), v[1]], null, true); };
+        $('share').onclick = async () => {
+            const n = total(), squares = game.got.map(g => g[1] >= 75 ? '🟩' : g[1] >= 35 ? '🟨' : '🟥').join('');
+            const text = `allegedly${game.extra ? '' : ' #' + day}: ${n}%\n${pick(TITLES, n)[1]}\n${squares}\nraiyaanlikesbread.tech/allegedly`;
+            if (navigator.share && matchMedia('(pointer: coarse)').matches) try { return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
+            try { await navigator.clipboard.writeText(text); $('share').textContent = 'copied'; } catch { $('share').textContent = 'couldn\'t copy'; }
+        };
+
+        let CODES = [];
+        fetch('data.json').then(r => r.json()).then(d => {
+            CODES = d.c; facts = d.q.map(q => q.id); vibes = VIBES.map(q => q.id);
+            for (const q of d.q) all.set(q.id, q);
+            for (const q of VIBES) all.set(q.id, { ...q, vibe: true, v: Object.fromEntries(q.v.split(' ').map(s => [s.slice(0, 3), +s.slice(3)])), ...(q.all ? { v: Object.fromEntries(CODES.map(c => [c, 100])) } : {}) });
+            const old = store.get('allegedly.day'); start(today(day), old && old.day === day ? old.got : null, false);
+        }).catch(() => { $('claim').textContent = 'broke this page. try reloading.'; });
+    }
+    </script>
+</body>
+
+</html>
