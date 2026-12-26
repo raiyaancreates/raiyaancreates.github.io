@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>everyone wants the dot</title>
+    <meta name="claude:search" content="A one-finger browser toy. Hold up a red dot and hundreds of tiny black stick people climb on each other to reach it, building a tower that leans, wobbles and collapses. White page, black figures, one red dot.">
+    <meta name="description" content="hold up a red dot. hundreds of tiny people will climb each other to get it.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+    <meta property="og:title" content="everyone wants the dot">
+    <meta property="og:description" content="how high can you get them?">
+    <meta property="og:url" content="https://raiyaanlikesbread.tech/dot/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://raiyaanlikesbread.tech/images/dot.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script data-goatcounter="https://raiyaanlikesbread.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; overflow: hidden; background: #fff; overscroll-behavior: none; }
+        body {
+            font-family: 'Inter', sans-serif; font-weight: 500; color: #888; letter-spacing: -.5px;
+            -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+        }
+        canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: none; }
+        header {
+            position: fixed; z-index: 1; pointer-events: none;
+            top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); right: 24px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+        }
+        h1 { font-size: 24px; line-height: 29px; letter-spacing: -1.1px; color: #111; max-width: 8em; }
+        #m { font-size: 64px; line-height: 60px; font-weight: 700; letter-spacing: -4px; color: #111; font-variant-numeric: tabular-nums; }
+        #m small { font-size: 26px; letter-spacing: -1px; margin-left: 3px; }
+        #note { margin-top: 6px; font-size: 16px; line-height: 21px; max-width: 15em; min-height: 42px; }
+        nav { display: flex; gap: 16px; pointer-events: auto; }
+        nav a, nav button {
+            font: inherit; font-size: 16px; line-height: 24px; letter-spacing: inherit; color: #07f; background: none; border: 0;
+            cursor: pointer; text-decoration: underline; padding: 10px 0; margin-top: -10px;
+        }
+        nav :focus-visible { outline: 2px solid #07f; outline-offset: 2px; }
+        [hidden] { display: none !important; }
+    </style>
+</head>
+
+<body>
+    <canvas id="c" aria-label="a crowd of tiny people climbing on each other to reach a red dot that you hold"></canvas>
+    <header>
+        <div>
+            <h1 id="title">everyone wants the dot.</h1>
+            <div id="m" hidden></div>
+            <p id="note">hold it up. they'll figure it out.</p>
+        </div>
+        <nav>
+            <button id="share" hidden>share</button>
+            <button id="snd">mute</button>
+            <a href="/stuff/">back</a>
+        </nav>
+    </header>
+    <script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+if (!gl) { $('note').textContent = "your browser can't draw this many people. try another one."; return; }
+
+/* ---------- the people ---------- */
+const MAX = 2000;
+const RUN = 0, CLIMB = 1, HOLD = 2, FALL = 3, DOWN = 4, HANG = 5;
+const CW = .84, RH = 1.04, FOOT = .86;             // spacing in a tower, and centre height of someone standing
+const ROWS = 220, COLS = 1024, MID = 512;
+const F = () => new Float32Array(MAX), I = () => new Int32Array(MAX);
+const x = F(), y = F(), vx = F(), vy = F(), an = F(), va = F(), tm = F(), ph = F(), lane = F(), tint = F(), want = F(), clock = F();
+const st = new Uint8Array(MAX), col = I(), row = I(), step = I();
+const path = Array(MAX).fill(null);
+const grid = new Int32Array(ROWS * COLS).fill(-1);   // who stands where
+const held = new Uint8Array(ROWS * COLS);            // someone is on the way there
+const rowN = new Int32Array(ROWS), rowR = new Int32Array(ROWS), rowMin = new Int32Array(ROWS).fill(1e6), rowMax = new Int32Array(ROWS).fill(-1e6);
+const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const order = [...Array(MAX).keys()].map(i => { lane[i] = Math.random(); return i; }).sort((a, b) => lane[a] - lane[b]);
+
+let n = 0, top = 0, placed = 0, climbing = 0, baseCol = MID, baseSet = false;
+let sway = 0, swayV = 0, time = 0, best = 0, collapseAt = -9, away = 0, everyone = false;
+const chain = [];                                    // people hanging off the dot
+const cx = (r, c) => (c - MID + (r & 1) * .5) * CW, cy = r => FOOT + r * RH;
+const bend = h => top > 1 ? Math.pow(clamp(h / (top * RH), 0, 1.2), 1.7) * sway : 0;
+const mess = i => want[i] * .2;
+const metres = r => r <= 0 ? 0 : 1.7 + (r - 1) * 1.4;
+
+/* ---------- the dot ---------- */
+const dot = { x: 0, y: 9, vx: 0, vy: 0, r: .5, size: .5, held: false, auto: true, sx: 0, sy: 0 };
+const view = { w: 1, h: 1, units: 17, unitsV: 0, cx: 0, ground: .11 };
+const scale = () => view.h / view.units;             // css px per unit
+const toWorld = (px, py) => [(px - view.w / 2) / scale() + view.cx, view.units * (1 - view.ground) - py / scale()];
+
+function spawn(i, side) {
+    const half = view.w / scale() / 2;
+    x[i] = view.cx + (side || (Math.random() < .5 ? -1 : 1)) * (half + rnd(4, 1));
+    y[i] = FOOT; vx[i] = vy[i] = an[i] = va[i] = 0;
+    st[i] = RUN; ph[i] = rnd(6.28); tint[i] = Math.random(); want[i] = (rnd() + rnd() + rnd() - 1.5) / 1.5; tm[i] = 0; clock[i] = rnd(3);
+}
+
+const under = (r, c) => r & 1 ? [c, c + 1] : [c - 1, c];
+const at = (r, c) => grid[r * COLS + c];
+
+// where would one more person help? high up near the dot, or lower down to widen the base
+function slot() {
+    const goal = Math.floor((dot.y - FOOT - .9) / RH);
+    const plan = Math.min(top + 3, goal);
+    if (plan < 0) return -1;
+    let r = -1, seen = 0;
+    for (let k = Math.min(plan, ROWS - 2); k >= 0; k--) {
+        const wantN = 1 + Math.floor((plan - k) * .34);
+        if (rowN[k] + rowR[k] >= wantN) continue;
+        if (k > 0 && rowN[k - 1] < 1) continue;
+        // prefer high spots, but don't always
+        const w = k >= top - 1 ? 3 + top * .9 : 1 + k * .1;
+        seen += w;
+        if (Math.random() * seen < w) r = k;
+    }
+    if (r < 0) return -1;
+    if (r === 0 && !baseSet) { baseCol = Math.round(dot.x / CW) + MID; baseSet = true; }
+    const base = cx(0, baseCol), f = clamp((r + 1) / Math.max(goal, 1), 0, 1);
+    const aim = base + (dot.x - base) * f;
+    let bestC = -1, bd = 1e9;
+    const lo = r ? rowMin[r - 1] - 1 : rowN[0] ? rowMin[0] - 2 : baseCol, hi = r ? rowMax[r - 1] + 1 : rowN[0] ? rowMax[0] + 2 : baseCol;
+    for (let c = lo; c <= hi; c++) {
+        if (c < 2 || c > COLS - 3) continue;
+        const k = r * COLS + c;
+        if (grid[k] >= 0 || held[k]) continue;
+        if (r) { const [a, b] = under(r, c); if (at(r - 1, a) < 0 && at(r - 1, b) < 0) continue; }
+        const d = Math.abs(cx(r, c) - aim) + rnd(.5);
+        if (d < bd) { bd = d; bestC = c; }
+    }
+    return bestC < 0 ? -1 : r * COLS + bestC;
+}
+
+function send(i, k) {
+    let r = Math.floor(k / COLS), c = k % COLS;
+    row[i] = r; col[i] = c; held[k] = 1; rowR[r]++;
+    const p = [k];
+    while (r > 0) {
+        const [a, b] = under(r, c), A = at(r - 1, a) >= 0, B = at(r - 1, b) >= 0;
+        c = A && B ? (Math.random() < .5 ? a : b) : A ? a : b;
+        r--;
+        p.push(r * COLS + c);
+    }
+    path[i] = p; step[i] = p.length - 1; st[i] = CLIMB; climbing++;
+}
+
+function unreserve(i) {
+    const k = row[i] * COLS + col[i];
+    held[k] = 0; rowR[row[i]]--; path[i] = null; climbing--;
+}
+
+function place(i) {
+    const r = row[i], c = col[i];
+    unreserve(i);
+    grid[r * COLS + c] = i; rowN[r]++; placed++;
+    rowMin[r] = Math.min(rowMin[r], c); rowMax[r] = Math.max(rowMax[r], c);
+    st[i] = HOLD; tm[i] = 0;
+    if (r + 1 > top) { top = r + 1; if (top > 2) sound.up(top); }
+}
+
+function remove(i) {
+    const r = row[i], c = col[i];
+    grid[r * COLS + c] = -1; rowN[r]--; placed--;
+    if (!rowN[r]) { rowMin[r] = 1e6; rowMax[r] = -1e6; }
+    else {
+        while (at(r, rowMin[r]) < 0) rowMin[r]++;
+        while (at(r, rowMax[r]) < 0) rowMax[r]--;
+    }
+}
+
+function drop(i, px, py) {
+    if (st[i] === HOLD) remove(i);
+    else if (st[i] === CLIMB) unreserve(i);
+    st[i] = FALL; vx[i] = px; vy[i] = py; va[i] = rnd(9, -9); tm[i] = 0;
+}
+
+// everything from this row up loses its grip and goes over sideways
+function topple(from, dir, power) {
+    if (top - from < 1) return;
+    const was = top, y0 = cy(from), hgt = Math.max(1, (top - from) * RH);
+    for (let i = 0; i < n; i++) {
+        if (!(st[i] === HOLD && row[i] >= from) && !(st[i] === CLIMB && y[i] > y0 - 1)) continue;
+        const h = Math.max(0, y[i] - y0), k = h / hgt;
+        drop(i, dir * (power * (1.5 + h * .42) + rnd(2, -2)) + rnd(2.4, -2.4), rnd(3.5, -1) - k * 1.5);
+        clock[i] = (1 - k) * .28 * rnd(1.5, .5);     // the top goes first, the rest follows
+    }
+    settle();
+    if (was >= 5) { collapseAt = time; ended(was); sound.scream(was); }
+}
+
+function settle() {
+    top = 0;
+    while (top < ROWS && rowN[top] > 0) top++;
+    if (!top) { sway = swayV = 0; if (!climbing) baseSet = false; }
+}
+
+// does the weight above every row still sit on top of that row?
+function balance() {
+    if (top < 4) return;
+    let m = 0, sum = 0;
+    for (let r = top - 1; r >= 1; r--) {
+        const off = bend(cy(r));
+        for (let c = rowMin[r]; c <= rowMax[r]; c++) if (at(r, c) >= 0) { m++; sum += cx(r, c) + off; }
+        const k = r - 1, o = bend(cy(k)), grip = .75 + Math.max(0, 22 - top) * .09;
+        const lo = cx(k, rowMin[k]) + o - grip, hi = cx(k, rowMax[k]) + o + grip, com = sum / m;
+        if (com < lo || com > hi) { topple(r, com < lo ? -1 : 1, 1); return; }
+    }
+}
+
+/* ---------- one step of the world ---------- */
+const heap = new Float32Array(2048);
+function update(dt) {
+    time += dt;
+    const goalN = Math.min(MAX, Math.round(90 + placed * 1.6 + Math.min(time * 25, 90)));
+    for (let k = 0; k < 8 && n < goalN; k++) spawn(n++);
+    if (n >= MAX && placed > MAX * .82) everyone = true;
+
+    // the dot
+    if (dot.auto) {
+        const h = Math.max(6, (top + 3.2) * RH + 1.2);
+        dot.y += (h + Math.sin(time * 1.3) * .5 - dot.y) * (1 - Math.exp(-dt * 2));
+        dot.x += (Math.sin(time * .55) * Math.min(1.6, .3 + top * .04) - dot.x) * (1 - Math.exp(-dt * 1.5));
+    } else if (dot.held) {
+        const [wx, wy] = toWorld(dot.sx, dot.sy), k = 1 - Math.exp(-dt * 24);
+        const ox = dot.x, oy = dot.y;
+        dot.x += (wx - dot.x) * k;
+        dot.y += (Math.max(wy, dot.r) - dot.y) * k;
+        dot.vx = (dot.x - ox) / dt; dot.vy = (dot.y - oy) / dt;
+    } else {
+        dot.vy -= 34 * dt; dot.x += dot.vx * dt; dot.y += dot.vy * dt;
+        dot.vx *= Math.exp(-dt * .5);
+        if (dot.y < dot.r) { dot.y = dot.r; if (dot.vy < -3) sound.bounce(); dot.vy = Math.abs(dot.vy) * .62; dot.vx *= .85; if (dot.vy < 2) dot.vy = 0; }
+    }
+
+    // the tower leans after the dot, and wobbles more the taller it gets
+    if (top > 1) {
+        const H = top * RH, r = top - 1, tx = cx(r, (rowMin[r] + rowMax[r]) >> 1) + sway;
+        const pull = clamp(dot.x - tx, -6, 6), w = 26 / (H + 6);
+        const gust = (Math.sin(time * .83) + Math.sin(time * 1.37 + 2) * .8 + Math.sin(time * 2.9 + 5) * .4) * H * H * .00075;
+        swayV += (-w * w * 1.9 * sway - swayV * .7 + pull * .62 * Math.min(1.7, H / 13) + gust) * dt;
+        sway += swayV * dt;
+        if (dot.auto && top > 34) topple(6, Math.random() < .5 ? -1 : 1, 1);
+        else balance();
+    }
+    // wandered off with it? they give up on this tower and jump
+    const bx = top ? cx(0, (rowMin[0] + rowMax[0]) >> 1) : 0;
+    away = top > 1 && (Math.abs(dot.x - bx) > 5 + top * .62 || dot.y < top * RH * .45) ? away + dt : 0;
+    if (away > .45) { topple(0, Math.sign(dot.x - bx) || 1, .8); away = 0; }
+
+    // send people up
+    let tries = Math.min(40, 8 + placed * .15 | 0);
+    const cap = 26 + placed * .6;
+    for (let g = 0; g < tries && climbing < cap && time - collapseAt > .9; g++) {
+        const i = Math.random() * n | 0;
+        if (st[i] !== RUN || Math.abs(y[i] - FOOT) > .3) continue;
+        const reach = baseSet ? cx(0, baseCol) : dot.x;
+        if (Math.abs(x[i] - reach) > 5 + top * .5) continue;
+        const k = slot();
+        if (k < 0) break;
+        // if it's a spot at the very top, whoever is already closest takes it
+        let who = i;
+        if (k / COLS >= top - 1 && top > 3) {
+            let hi = top * RH * .45;
+            for (let j = 0; j < n; j++) if (st[j] === CLIMB && y[j] > hi && row[j] < top - 1) { hi = y[j]; who = j; }
+        }
+        if (who !== i) {
+            unreserve(who); send(who, k);
+            step[who] = clamp(Math.round((y[who] - FOOT) / RH), 0, 1e6);
+            step[who] = path[who].length - 1 - Math.min(step[who], path[who].length - 1);
+        } else send(i, k);
+    }
+
+    heap.fill(0);
+    const fast = 15 + top * 1.1, spread = 3.2 + Math.sqrt(n) * .42, half = view.w / scale() / 2;
+    for (let i = 0; i < n; i++) {
+        ph[i] += dt * (st[i] === FALL ? 17 : st[i] === CLIMB ? 8 + fast * .5 : 4 + Math.abs(vx[i]) * 1.9);
+        switch (st[i]) {
+            case RUN: {
+                const tx = (dot.held || dot.auto ? dot.x : dot.x + dot.vx * .3) + want[i] * spread;
+                const d = tx - x[i], far = Math.abs(d) > .7;
+                const v = far ? Math.sign(d) * Math.min(11, 2.2 + Math.abs(d) * 1.7) * (.75 + tint[i] * .5) : 0;
+                vx[i] += (v - vx[i]) * (1 - Math.exp(-dt * 7));
+                x[i] += vx[i] * dt;
+                if (y[i] > FOOT || vy[i] > 0) { vy[i] -= 30 * dt; y[i] += vy[i] * dt; if (y[i] <= FOOT) { y[i] = FOOT; vy[i] = 0; } }
+                else if ((clock[i] -= dt) < 0) { clock[i] = rnd(2.6, .5); if (Math.abs(dot.x - x[i]) < 9) vy[i] = rnd(9, 5); }
+                an[i] = -vx[i] * .022;
+                break;
+            }
+            case CLIMB: {
+                const p = path[i]; let s = step[i];
+                const k = p[s], r = Math.floor(k / COLS), c = k % COLS;
+                if (s > 0 && grid[k] < 0) { drop(i, rnd(2, -2), 0); break; }     // the person they stood on is gone
+                const gx = cx(r, c) + bend(cy(r)) + (s ? want[i] * .3 : mess(i)), gy = cy(r);
+                const dx = gx - x[i], dy = gy - y[i], d = Math.hypot(dx, dy), sp = (s === p.length - 1 ? 13 : fast) * dt;
+                if (d <= sp) { x[i] = gx; y[i] = gy; if (s === 0) place(i); else step[i] = s - 1; }
+                else { x[i] += dx / d * sp; y[i] += dy / d * sp; }
+                an[i] = Math.sin(ph[i]) * .16; vx[i] = 0;
+                break;
+            }
+            case HOLD: {
+                const r = row[i], h = cy(r);
+                tm[i] += dt;
+                const tx = cx(r, col[i]) + bend(h) + mess(i);
+                x[i] += (tx - x[i]) * (1 - Math.exp(-dt * 18));
+                y[i] = h + (tint[i] - .5) * .16 + Math.max(0, .16 - tm[i]) * -1.2 + Math.sin(ph[i] * .6) * .014;
+                an[i] = top > 1 ? -1.7 * sway / (top * RH) * Math.pow(h / (top * RH), .7) + Math.sin(ph[i] * .37) * .06 + want[i] * .22 : 0;
+                // close enough to touch it: grab on
+                if (r >= top - 2 && chain.length < 60 && time - collapseAt > .5) {
+                    const L = chain.length ? chain[chain.length - 1] : -1;
+                    const hx = L < 0 ? dot.x : x[L], hy = L < 0 ? dot.y : y[L] - .8;
+                    if (!dot.auto && dot.held && Math.hypot(hx - x[i], hy - y[i] - .7) < (L < 0 ? dot.size + .45 : .95)) {
+                        remove(i); st[i] = HANG; chain.push(i); vx[i] = vy[i] = 0; clock[i] = rnd(3.4, 2); settle(); sound.yay(chain.length);
+                    }
+                }
+                break;
+            }
+            case FALL: {
+                if (clock[i] > 0 && clock[i] < .5) { clock[i] -= dt; x[i] += vx[i] * dt * .35; y[i] -= dt * 1.2; break; }
+                vy[i] -= 30 * dt; x[i] += vx[i] * dt; y[i] += vy[i] * dt; an[i] += va[i] * dt; tm[i] += dt;
+                // knock into whoever is still standing
+                if (top && vy[i] < -2) {
+                    const r = Math.round((y[i] - FOOT) / RH);
+                    if (r >= 0 && r < top) {
+                        const c = Math.round((x[i] - bend(y[i])) / CW - (r & 1) * .5) + MID;
+                        const j = c > 0 && c < COLS ? at(r, c) : -1;
+                        if (j >= 0) {
+                            const side = x[i] > x[j] ? 1 : -1;
+                            if (r >= top - 3 || Math.random() < .10) { drop(j, vx[i] * .5 + side * -2, vy[i] * .25); settle(); }
+                            vx[i] = side * rnd(6, 2); vy[i] = Math.abs(vy[i]) * .22 + 1; va[i] = rnd(12, -12);
+                        }
+                    }
+                }
+                const hi = clamp((x[i] - view.cx) * 2 + 1024 | 0, 0, 2047), floor = .34 + Math.min(heap[hi] * .1, 2.4);
+                if (y[i] < floor) {
+                    sound.thud(-vy[i]);
+                    y[i] = floor;
+                    if (vy[i] < -9) { vy[i] *= -.32; vx[i] *= .6; va[i] = rnd(14, -14); }
+                    else { st[i] = DOWN; tm[i] = rnd(1.5, .35); vx[i] *= .4; const t = Math.round(an[i] / Math.PI - .5) * Math.PI + Math.PI / 2; va[i] = t; }
+                }
+                break;
+            }
+            case DOWN: {
+                const hi = clamp((x[i] - view.cx) * 2 + 1024 | 0, 0, 2047), h = .34 + Math.min(heap[hi]++ * .1, 2.4);
+                an[i] += (va[i] - an[i]) * (1 - Math.exp(-dt * 16));
+                y[i] += (h - y[i]) * (1 - Math.exp(-dt * 10));
+                x[i] += vx[i] * dt; vx[i] *= Math.exp(-dt * 6);
+                if ((tm[i] -= dt) < 0) { st[i] = RUN; an[i] = 0; va[i] = 0; vy[i] = 4; y[i] = FOOT; clock[i] = rnd(2); }
+                break;
+            }
+        }
+        if (st[i] === RUN && Math.abs(x[i] - view.cx) > half + 14) spawn(i);
+    }
+
+    // whoever caught the dot dangles from it, and everyone else dangles from them
+    if (chain.length) {
+        const shake = Math.hypot(dot.vx, dot.vy);
+        let hx = dot.x, hy = dot.y;
+        for (let j = 0; j < chain.length; j++) {
+            const i = chain[j];
+            vy[i] -= 30 * dt; vx[i] *= Math.exp(-dt * 2.6); vy[i] *= Math.exp(-dt * 1.6);
+            let nx = x[i] + vx[i] * dt, ny = y[i] + vy[i] * dt;
+            const L = j ? 1.35 : dot.size + .45, dx = nx - hx, dy = ny - hy, d = Math.hypot(dx, dy) || 1;
+            const ox = x[i], oy = y[i];
+            nx = hx + dx / d * L; ny = Math.max(hy + dy / d * L, FOOT);
+            vx[i] = clamp((nx - ox) / dt, -22, 22); vy[i] = clamp((ny - oy) / dt, -22, 22);
+            x[i] = nx; y[i] = ny;
+            an[i] = Math.atan2(nx - hx, hy - ny);
+            hx = nx; hy = ny;
+        }
+        const tired = chain.findIndex(i => (clock[i] -= dt) < 0);       // nobody can hang on forever
+        if (!dot.held || tired >= 0 || (shake > 34 && Math.random() < dt * 14)) {
+            const from = !dot.held ? 0 : tired >= 0 ? tired : Math.random() * chain.length | 0;
+            for (const i of chain.splice(from)) { st[i] = FALL; va[i] = rnd(9, -9); clock[i] = 0; }
+            if (!chain.length) collapseAt = time;                       // a beat to breathe before they try again
+            sound.scream(8);
+        }
+    }
+
+    // camera: keep the top of the tower and the dot comfortably in frame
+    let need = Math.max(17, (top * RH + 6) * 1.42);
+    const frac = 1 - view.ground - dot.sy / view.h;         // held up high: stay just out of reach. held low: they get it
+    if (dot.held && frac > .42) need = Math.max(need, (top * RH + 4.5) / frac);
+    const rate = need > view.units ? (dot.held && frac > .42 ? 5 : 1.5) : time - collapseAt < 1.6 ? .12 : 1;
+    view.units += (need - view.units) * (1 - Math.exp(-dt * rate));
+    const wantX = top > 3 ? (bx + (dot.held ? bx : dot.x)) / 2 : view.cx;
+    view.cx += (clamp(wantX, -200, 200) - view.cx) * (1 - Math.exp(-dt * .8));
+}
+
+/* ---------- score ---------- */
+const TALL = [[5.5, 'a giraffe'], [13.7, 'the hollywood sign'], [38, 'christ the redeemer'], [56, 'the leaning tower of pisa'], [93, 'the statue of liberty'], [139, 'the great pyramid']];
+let shown = -1, overUntil = 0;
+try { best = +localStorage.dotBest || 0; } catch (e) { /* private mode */ }
+const say = t => { if ($('note').textContent !== t) $('note').textContent = t; };
+const beat = m => { const t = TALL.filter(t => m >= t[0]).pop(); return t && t[1]; };
+function hud() {
+    if (dot.auto) return;
+    const m = Math.round(metres(top));
+    if (time < overUntil) return;
+    if (m !== shown) { shown = m; $('m').innerHTML = m + '<small>m</small>'; }
+    const b = beat(metres(top));
+    say(everyone && placed > MAX * .8 ? "that's everyone. there is nobody left." : chain.length > 2 ? `${chain.length} people are hanging off your dot.` : b ? `taller than ${b}.` : top < 3 ? 'keep it just out of reach.' : `${placed} people. hold still.`);
+}
+function ended(rows) {
+    if (dot.auto || time < overUntil) return;            // one fall, one score: the height it reached
+    const m = Math.round(metres(rows)), rec = m > best;
+    if (rec) { best = m; try { localStorage.dotBest = m; } catch (e) { /* fine */ } }
+    if (m < 8) return;
+    $('m').innerHTML = m + '<small>m</small>'; shown = -1; overUntil = time + 3.2;
+    say(rec ? `new best. ${beat(m) ? 'taller than ' + beat(m) + ', then gravity.' : 'then gravity.'}` : `and down they go. your best is ${best} m.`);
+    $('share').hidden = false;
+}
+$('share').onclick = async () => {
+    const text = `i got a crowd of tiny idiots to stack themselves ${best} m high for a red dot. beat that.`, url = 'https://raiyaanlikesbread.tech/dot/';
+    try {
+        if (navigator.share) await navigator.share({ text, url });
+        else { await navigator.clipboard.writeText(`${text} ${url}`); $('share').textContent = 'copied'; setTimeout(() => { $('share').textContent = 'share'; }, 1500); }
+    } catch (e) { /* they changed their mind */ }
+};
+
+/* ---------- sound: every voice is a little synth going "aah" ---------- */
+const sound = (() => {
+    let ac, out, live = 0, lastThud = 0, muted = false;
+    const voice = (f0, f1, len, vol, when = 0, open = 1) => {
+        if (!ac || muted || live > 26) return;
+        const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(50, f1), t + len);
+        const p = ac.createStereoPanner(); p.pan.value = rnd(.7, -.7);
+        for (const [f, q, a] of [[820 * open, 6, 1], [1250 * open, 8, .6], [2700, 9, .2]]) {
+            const b = ac.createBiquadFilter(), k = ac.createGain();
+            b.type = 'bandpass'; b.frequency.value = f * rnd(1.15, .9); b.Q.value = q; k.gain.value = a;
+            o.connect(b).connect(k).connect(g);
+        }
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .025);
+        g.gain.setValueAtTime(vol, t + len * .6); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+        g.connect(p).connect(out);
+        o.start(t); o.stop(t + len + .02); live++; o.onended = () => { live--; g.disconnect(); };
+    };
+    const blip = (f0, f1, len, vol, type = 'sine') => {
+        if (!ac || muted) return;
+        const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+        o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+        o.connect(g).connect(out); o.start(t); o.stop(t + len);
+    };
+    return {
+        start() {
+            if (!ac) {
+                const A = window.AudioContext || window.webkitAudioContext;
+                if (!A) return;
+                ac = new A(); out = ac.createDynamicsCompressor();
+                const g = ac.createGain(); g.gain.value = .8; out.connect(g).connect(ac.destination);
+            }
+            if (ac.state !== 'running') ac.resume();
+        },
+        up: h => { const f = 170 * Math.pow(2, Math.min(h, 80) / 34); voice(f * rnd(1.05, .95), f * 1.35, .13, .16); },
+        scream: h => { for (let i = 0, k = Math.min(20, 3 + h * .5); i < k; i++) { const f = rnd(980, 330); voice(f, f * rnd(.55, .3), rnd(1.5, .6), .085, rnd(.45), rnd(1.25, .9)); } },
+        yay: k => voice(420 + k * 22, 760 + k * 22, .3, .16),
+        thud: v => { if (time - lastThud < .028) return; lastThud = time; blip(rnd(150, 90), 42, .11, Math.min(.3, v * .012)); },
+        bounce: () => blip(300, 120, .12, .2),
+        toggle: () => (muted = !muted),
+        get on() { return !!ac; },
+    };
+})();
+$('snd').onclick = () => { $('snd').textContent = sound.toggle() ? 'unmute' : 'mute'; };
+
+/* ---------- drawing ---------- */
+const prog = (v, f) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+        const h = gl.createShader(t); gl.shaderSource(h, '#version 300 es\nprecision highp float;\n' + s); gl.compileShader(h);
+        if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h));
+        gl.attachShader(p, h);
+    }
+    gl.linkProgram(p); return p;
+};
+const people = prog(`
+layout(location = 0) in vec4 a;   // x, y, angle, phase
+layout(location = 1) in vec4 b;   // state, shade, look x, look y
+uniform vec3 cam; uniform vec2 res;
+out vec2 p; flat out vec4 hands, feet, face; flat out float shade, px;
+void main() {
+    vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+    p = q * vec2(.95, 1.16) + vec2(0, .04);
+    float s = b.x, c = sin(a.w), d = cos(a.w);
+    hands = vec4(-.34, -.18, .34, -.18); feet = vec4(-.17, -.84, .17, -.84);
+    if (s < .5) {                                                       // running
+        hands = vec4(-.30 + c * .16, -.02 + c * .2, .30 + c * .16, -.02 - c * .2);
+        feet = vec4(-.10 + c * .26, -.84 + max(0., d) * .22, .10 - c * .26, -.84 + max(0., -d) * .22);
+    } else if (s < 1.5) {                                               // climbing
+        hands = vec4(-.27, .52 + c * .28, .27, .52 - c * .28);
+        feet = vec4(-.21, -.68 - c * .16, .21, -.68 + c * .16);
+    } else if (s < 2.5) hands = vec4(-.33, .60, .33, .60);              // holding someone up
+    else if (s < 3.5) {                                                 // falling
+        hands = vec4(-.46 + c * .1, .34 + d * .3, .46 - d * .1, .34 + c * .3);
+        feet = vec4(-.30 + d * .14, -.72 + c * .12, .30 + c * .14, -.72 + d * .12);
+    } else if (s < 4.5) { hands = vec4(-.46, .16, .44, .30); feet = vec4(-.26, -.80, .15, -.86); }
+    else if (s < 5.5) { hands = vec4(-.09, .93, .09, .93); feet = vec4(-.13 + c * .08, -.86, .13 + c * .08, -.84); }
+    else {                                                              // reaching for it
+        vec2 u = b.zw; hands = vec4(vec2(-.17, .1) + u * .78 + c * .05, vec2(.17, .1) + u * .78 - c * .05);
+    }
+    shade = b.y; face = vec4(b.zw, s > 2.5 && s < 3.5 ? 1. : 0., 0.);
+    px = 1. / cam.z;
+    float ca = cos(a.z), sa = sin(a.z);
+    vec2 w = mat2(ca, sa, -sa, ca) * p + a.xy;
+    vec2 k = (w - cam.xy) * cam.z / res * 2.;
+    gl_Position = vec4(k.x, k.y - 1., 0, 1);
+}`, `
+in vec2 p; flat in vec4 hands, feet, face; flat in float shade, px; out vec4 o;
+float seg(vec2 q, vec2 a, vec2 b) { vec2 d = b - a, e = q - a; return length(e - d * clamp(dot(e, d) / dot(d, d), 0., 1.)); }
+void main() {
+    vec2 h = p - vec2(0, .46);
+    float head = length(h) - .29;
+    float d = min(head, seg(p, vec2(0, .1), vec2(0, -.3)) - .155);
+    d = min(d, min(seg(p, vec2(-.1, .08), hands.xy), seg(p, vec2(.1, .08), hands.zw)) - .072);
+    d = min(d, min(seg(p, vec2(-.06, -.3), feet.xy), seg(p, vec2(.06, -.3), feet.zw)) - .082);
+    float ink = smoothstep(px * .6, -px * .6, d), halo = smoothstep(px * .6, -px * .6, d - max(.05, px * .7));
+    vec3 c = vec3(shade);
+    vec2 e = h - face.xy * vec2(.10, .09);
+    e.x = abs(e.x) - .098;
+    float eyes = smoothstep(px * .6, -px * .6, length(e) - .062);
+    float mouth = face.z * smoothstep(px * .6, -px * .6, length((h - face.xy * .08 + vec2(0, .125)) * vec2(1, .8)) - .065);
+    c = mix(c, vec3(1), max(eyes, mouth) * step(px, .09));
+    o = vec4(mix(vec3(1), c, ink), halo);
+}`);
+const flat = prog(`
+uniform vec4 box; uniform vec3 cam; uniform vec2 res; out vec2 p;
+void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; p = q; vec2 k = (box.xy + q * box.zw - cam.xy) * cam.z / res * 2.; gl_Position = vec4(k.x, k.y - 1., 0, 1); }`, `
+in vec2 p; uniform vec4 rgba; uniform float kind, px; out vec4 o;
+void main() {
+    float a = 1.;
+    if (kind < .5) a = smoothstep(px, -px, length(p) - 1. + px);
+    else if (kind < 1.5) a = pow(max(0., 1. - length(p)), 2.);
+    o = vec4(rgba.rgb, rgba.a * a);
+}`);
+const U = (p, ...k) => Object.fromEntries(k.map(k => [k, gl.getUniformLocation(p, k)]));
+const uP = U(people, 'cam', 'res'), uF = U(flat, 'box', 'cam', 'res', 'rgba', 'kind', 'px');
+const data = new Float32Array(MAX * 8), vao = gl.createVertexArray(), none = gl.createVertexArray(), buf = gl.createBuffer();
+gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); gl.vertexAttribDivisor(l, 1); }
+
+function resize() {
+    view.w = innerWidth; view.h = innerHeight;
+    const d = Math.min(devicePixelRatio || 1, 2.5);
+    canvas.width = Math.round(view.w * d); canvas.height = Math.round(view.h * d);
+}
+addEventListener('resize', resize); resize();
+
+function draw() {
+    const W = canvas.width, H = canvas.height, s = H / view.units, y0 = -view.units * view.ground;
+    gl.viewport(0, 0, W, H); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const shape = (X, Y, w, h, c, kind, px = 0) => { gl.uniform4f(uF.box, X, Y, w, h); gl.uniform4f(uF.rgba, ...c); gl.uniform1f(uF.kind, kind); gl.uniform1f(uF.px, px); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    const begin = () => { gl.useProgram(flat); gl.bindVertexArray(none); gl.uniform3f(uF.cam, view.cx, y0, s); gl.uniform2f(uF.res, W, H); };
+    begin();
+    const sh = clamp(1 - dot.y / (view.units * 1.1), .12, 1);
+    shape(dot.x, -.5, 1.1 + (1 - sh) * 2.5, .36, [1, .1, .1, .35 * sh], 1);          // the dot's shadow on the floor
+
+    for (let j = 0, k = 0; j < MAX; j++) {
+        const i = order[j]; if (i >= n) continue;
+        const l = lane[i], ground = st[i] === RUN || st[i] === DOWN, o = k++ * 8;
+        const dy = ground ? -l * Math.min(2.6, view.units * .075) : 0;
+        let lx = dot.x - x[i], ly = dot.y - y[i] - dy; const d = Math.hypot(lx, ly) || 1; lx /= d; ly /= d;
+        const ca = Math.cos(an[i]), sa = Math.sin(an[i]);
+        const reach = st[i] === HOLD && row[i] >= top - 1 || st[i] === RUN && y[i] > FOOT + .05;
+        data[o] = x[i]; data[o + 1] = y[i] + dy; data[o + 2] = an[i]; data[o + 3] = ph[i];
+        data[o + 4] = reach ? 6 : st[i]; data[o + 5] = .03 + tint[i] * tint[i] * .34;
+        data[o + 6] = lx * ca + ly * sa; data[o + 7] = -lx * sa + ly * ca;
+    }
+    gl.useProgram(people); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * 8);
+    gl.uniform3f(uP.cam, view.cx, y0, s); gl.uniform2f(uP.res, W, H);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+
+    // the dot keeps its size on screen, however far the camera pulls back
+    begin();
+    dot.size = Math.max(dot.r, 15 / scale());
+    const r = dot.size * (1 + Math.sin(time * 5) * .025);
+    shape(dot.x, dot.y, r, r, [1, .13, .1, 1], 0, 1 / (r * s));
+}
+
+/* ---------- hands on ---------- */
+const lift = e => e.pointerType === 'touch' ? 64 : 0;      // keep the dot out from under the thumb
+const move = e => { dot.sx = e.clientX; dot.sy = e.clientY - lift(e); };
+const take = e => {
+    move(e); dot.held = true;
+    if (dot.auto) { dot.auto = false; $('title').hidden = true; $('m').hidden = false; hud(); }
+};
+canvas.addEventListener('pointerdown', e => { sound.start(); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } take(e); });
+canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { if (dot.held || e.movementX || e.movementY) take(e); } else if (dot.held) move(e); });
+const release = e => {
+    if (e.pointerType === 'mouse' || !dot.held) return;
+    dot.held = false; dot.vx = clamp(dot.vx, -14, 14); dot.vy = clamp(dot.vy, -10, 16);
+    if (top > 2) topple(0, Math.sign(dot.vx) || (Math.random() < .5 ? -1 : 1), .5);     // they all jump after it
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('click', () => sound.start());
+
+let prev = 0;
+function frame(now) {
+    let dt = Math.min((now - prev) / 1000, .05); prev = now;
+    while (dt > 0) { const s = Math.min(dt, 1 / 60); update(s); dt -= s; }
+    hud(); draw();
+    requestAnimationFrame(frame);
+}
+if (location.hash === '#test') window.dotTest = { update, draw, hud, dot, view, people: { x, y, st }, get s() { return { n, top, placed, climbing, sway: +sway.toFixed(2), units: +view.units.toFixed(1), chain: chain.length, time: +time.toFixed(1), fall: st.slice(0, n).filter(v => v === FALL).length, down: st.slice(0, n).filter(v => v === DOWN).length }; } };
+else requestAnimationFrame(frame);
+})();
+    </script>
+</body>
+
+</html>
