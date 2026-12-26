@@ -41,7 +41,6 @@
             outline: none; -webkit-user-select: text; user-select: text; }
         #name::placeholder { color: var(--pen); opacity: .35; }
         #saved { margin-top: 18px; } #saved img { width: 100%; border: 1px solid #ddd; display: block; margin-top: 8px; -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
-        .small { font-size: 14px; font-weight: 400; color: #666; margin-top: 18px; } .small a { padding: 0; }
     </style>
 </head>
 
@@ -59,14 +58,13 @@
             <div id="strip"></div>
             <div class="row"><button class="btn" id="save" type="button">save the video</button><button class="btn quiet" id="card" type="button">save the strip</button><button class="btn quiet" id="again" type="button">another one</button></div>
             <div id="saved" hidden><span id="savednote"></span></div>
-            <p class="small">first drawings by <a href="https://openmoji.org">openmoji</a> (cc by-sa 4.0). the rest are your fault.</p>
         </div>
     </div>
     <script src="things.js"></script>
     <script>
     {
         const $ = id => document.getElementById(id), page = $('page'), PEN = '#1d2bff', WIDTH = 15;      // the page is 1000 x 1000
-        const LOOK = [1300, 1000, 850, 700, 550, 450], DRAW = [14, 10, 8, 6, 4.5, 3.5];                   // less time every round
+        const LOOK = [1300, 1000, 850, 700, 550, 450], DRAW = [10, 8, 6, 5, 4, 3];                   // less time every round
         const names = Object.keys(THINGS), wait = ms => new Promise(r => setTimeout(r, ms));
         const a = name => (/^[aeiou]/.test(name) ? 'an ' : 'a ') + name;
         let thing, chain, strokes = [], live = null, mode = 'title', left = 0, total = 1, round = 0, run = 0, cloud = [], mind = 0, showing = -1;
@@ -216,9 +214,9 @@
         $('again').onclick = () => { const seen = names.indexOf(thing); title(names[(seen + 1) % names.length]); wake(); look(); };
         addEventListener('resize', () => { if (mode === 'draw') paint(strokes); });
         title(names[0]); $('say').textContent = 'copy of a copy.';
-        {   // the start screen: a lobster having a bad day
-            const bend = (list, k) => list.filter((_, i) => i % 5 >= k - 1).map(s => s.map((v, i) => { const x = s[i & ~1], y = s[i | 1]; return i & 1 ? y + 34 * k * Math.cos(x / 130 + k) : 500 + (x - 500) * (1 - .05 * k) + 38 * k * Math.sin(y / 150 + k * .7); }));
-            chain = [THINGS.lobster]; for (let k = 1; k < 5; k++) chain.push(bend(THINGS.lobster, k));
+        {   // the start screen: a snowman having a bad day
+            const bend = (list, k) => list.map(s => s.map((v, i) => { const x = s[i & ~1], y = s[i | 1]; return i & 1 ? y + 34 * k * Math.cos(x / 130 + k) : 500 + (x - 500) * (1 - .05 * k) + 38 * k * Math.sin(y / 150 + k * .7); }));
+            chain = [THINGS.snowman]; for (let k = 1; k < 5; k++) chain.push(bend(THINGS.snowman, k));
             cloud = [dots(chain[0])]; for (let i = 1; i < 5; i++) cloud.push(pair(cloud[i - 1], dots(chain[i])));
             const me = run, t0 = performance.now(), show = t => { if (mode !== 'title' || me !== run) return; frame(fit(page), Math.max(0, t - t0) % length()); requestAnimationFrame(show); }; requestAnimationFrame(show);
         }
