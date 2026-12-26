@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>copy of a copy</title>
+    <meta name="claude:search" content="A one-minute drawing game, like playing telephone with yourself. You glimpse a drawing, copy it from memory, then glimpse your own copy and copy that, six times with less time each round. At the end it plays back as an animation of the drawing falling apart. White page, blue pen.">
+    <meta name="description" content="draw it from memory. then draw your drawing. then draw that.">
+    <meta property="og:title" content="copy of a copy">
+    <meta property="og:description" content="draw it from memory. then draw your drawing. then draw that.">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap">
+    <script data-goatcounter="https://raiyaanlikesbread.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+    <style>
+        :root { color-scheme: light; --pen: #1d2bff; }
+        * { box-sizing: border-box; margin: 0; }
+        [hidden] { display: none !important; }
+        body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; background: #fff; color: #111;
+            font: 500 16px/1.4 Inter, system-ui, sans-serif; overflow-x: clip; -webkit-user-select: none; user-select: none; }
+        #time { position: fixed; inset: 0 auto auto 0; height: 8px; width: 100%; background: var(--pen); transform-origin: 0 0; transform: scaleX(0); }
+        #time.hot { background: #ff2d1d; }
+        header { width: 100%; max-width: 760px; padding: 24px 24px 0; display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+        h1 { font-weight: 700; font-size: clamp(30px, 8.4vw, 52px); line-height: 1; letter-spacing: -.045em; min-height: 2em; text-wrap: balance; }
+        a, .link { color: #07f; font: inherit; text-decoration: underline; background: none; border: 0; padding: 10px 0; margin-top: -10px; cursor: pointer; }
+        #page { display: block; width: min(100vw, 100dvh - 215px, 712px); aspect-ratio: 1; touch-action: none; }
+        body.drawing #page { cursor: crosshair; }
+        #under { width: 100%; max-width: 760px; min-height: 92px; padding: 8px 24px 28px; }
+        .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .btn { font: 700 18px/1 Inter, sans-serif; min-height: 52px; padding: 0 26px; border-radius: 26px; border: 0; background: var(--pen); color: #fff; cursor: pointer; }
+        .btn.quiet { background: #eef0ff; color: var(--pen); }
+        :focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
+        #strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; margin: 0 0 18px; }
+        #strip button { background: none; border: 0; border-top: 4px solid #e4e6ff; padding: 6px 0 0; cursor: pointer; }
+        #strip button.on { border-color: var(--pen); }
+        #strip canvas { width: 100%; aspect-ratio: 1; display: block; }
+        #name { font: inherit; letter-spacing: inherit; color: var(--pen); border: 0; border-bottom: 4px solid var(--pen); border-radius: 0; background: none; width: 6.5em; max-width: 100%; padding: 0;
+            outline: none; -webkit-user-select: text; user-select: text; }
+        #name::placeholder { color: var(--pen); opacity: .35; }
+        #saved { margin-top: 18px; } #saved img { width: 100%; border: 1px solid #ddd; display: block; margin-top: 8px; -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+        .small { font-size: 14px; font-weight: 400; color: #666; margin-top: 18px; } .small a { padding: 0; }
+    </style>
+</head>
+
+<body>
+    <div id="time"></div>
+    <header>
+        <h1 id="say">copy of a copy.</h1>
+        <a href="/stuff/">back</a>
+    </header>
+    <canvas id="page" aria-label="drawing page"></canvas>
+    <div id="under">
+        <div id="start"><p style="margin-bottom:14px">draw it from memory. then draw your drawing. then draw that.</p><button class="btn" id="go" type="button">show me</button></div>
+        <div class="row" id="drawing" hidden><button class="btn quiet" id="done" type="button">done</button><button class="btn quiet" id="undo" type="button">undo</button></div>
+        <div id="end" hidden>
+            <div id="strip"></div>
+            <div class="row"><button class="btn" id="save" type="button">save the video</button><button class="btn quiet" id="card" type="button">save the strip</button><button class="btn quiet" id="again" type="button">another one</button></div>
+            <div id="saved" hidden><span id="savednote"></span></div>
+            <p class="small">first drawings by <a href="https://openmoji.org">openmoji</a> (cc by-sa 4.0). the rest are your fault.</p>
+        </div>
+    </div>
+    <script src="things.js"></script>
+    <script>
+    {
+        const $ = id => document.getElementById(id), page = $('page'), PEN = '#1d2bff', WIDTH = 15;      // the page is 1000 x 1000
+        const LOOK = [1300, 1000, 850, 700, 550, 450], DRAW = [14, 10, 8, 6, 4.5, 3.5];                   // less time every round
+        const names = Object.keys(THINGS), wait = ms => new Promise(r => setTimeout(r, ms));
+        const a = name => (/^[aeiou]/.test(name) ? 'an ' : 'a ') + name;
+        let thing, chain, strokes = [], live = null, mode = 'title', left = 0, total = 1, round = 0, run = 0, cloud = [], mind = 0, showing = -1;
+
+        // ---- ink
+        function fit(c, size) { const d = Math.min(3, devicePixelRatio || 1), n = Math.round((size || c.clientWidth) * d); if (c.width !== n || c.height !== n) c.width = c.height = n; const x = c.getContext('2d'); x.setTransform(n / 1000, 0, 0, n / 1000, 0, 0); return x; }
+        function ink(x, list, width = WIDTH) {
+            x.lineCap = x.lineJoin = 'round'; x.strokeStyle = PEN; x.lineWidth = width;
+            for (const s of list) {
+                x.beginPath(); x.moveTo(s[0], s[1]); if (s.length < 5) x.lineTo(s[s.length - 2] + .1, s[s.length - 1]);
+                for (let i = 2; i < s.length - 2; i += 2) x.quadraticCurveTo(s[i], s[i + 1], (s[i] + s[i + 2]) / 2, (s[i + 1] + s[i + 3]) / 2);
+                if (s.length > 4) x.lineTo(s[s.length - 2], s[s.length - 1]); x.stroke();
+            }
+        }
+        function paint(list) { const x = fit(page); x.clearRect(0, 0, 1000, 1000); ink(x, list); }
+
+        // ---- drawing
+        const at = e => { const r = page.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 1000)]; };
+        page.onpointerdown = e => {
+            if (mode !== 'draw' || live) return;
+            e.preventDefault(); page.setPointerCapture(e.pointerId); live = { id: e.pointerId, s: at(e) }; strokes.push(live.s); if (!left) begin(); paint(strokes);
+        };
+        page.onpointermove = e => {
+            if (!live || e.pointerId !== live.id) return;
+            for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+                const [x, y] = at(c), s = live.s, d = Math.hypot(x - s[s.length - 2], y - s[s.length - 1]);
+                if (d > 5) { s.push(x, y); scratch(d); }
+            }
+            paint(strokes);
+        };
+        page.onpointerup = page.onpointercancel = e => { if (live && e.pointerId === live.id) live = null; };
+        page.addEventListener('touchstart', e => { if (mode === 'draw') e.preventDefault(); }, { passive: false });
+        $('undo').onclick = () => { strokes.pop(); paint(strokes); };
+        $('done').onclick = () => { if (mode === 'draw' && strokes.length) hand(); };
+
+        // ---- sound: a pencil on paper, and a clock at the end
+        let ac, hiss, hissGain;
+        function wake() {
+            try {
+                if (!ac) {
+                    ac = new (window.AudioContext || window.webkitAudioContext)();
+                    const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), v = b.getChannelData(0); for (let i = 0; i < v.length; i++) v[i] = Math.random() * 2 - 1;
+                    hiss = ac.createBufferSource(); hiss.buffer = b; hiss.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = .8;
+                    hissGain = ac.createGain(); hissGain.gain.value = 0; hiss.connect(f).connect(hissGain).connect(ac.destination); hiss.start();
+                }
+                if (ac.state !== 'running') ac.resume();
+            } catch { ac = null; }
+        }
+        function scratch(d) { if (!ac) return; const g = hissGain.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(Math.min(.09, d * .0016), t, .008); g.setTargetAtTime(0, t + .03, .03); }
+        function blip(f, vol = .1, len = .09) {
+            if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+            o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(ac.destination); o.start(); o.stop(t + len);
+        }
+
+        // ---- the rounds
+        function title(name) {
+            run++; thing = name; chain = [THINGS[name]]; round = 0; strokes = []; mode = 'title'; left = 0; document.body.classList.remove('drawing');
+            $('end').hidden = $('drawing').hidden = true; $('start').hidden = false; $('saved').hidden = true; $('time').style.transform = 'scaleX(0)';
+            $('say').textContent = 'you get one second to look.'; paint([]);
+            window.scrollTo(0, 0);
+        }
+        async function look() {
+            const me = run; mode = 'look'; $('start').hidden = $('drawing').hidden = true; document.body.classList.remove('drawing'); $('time').style.transform = 'scaleX(0)';
+            $('say').textContent = round ? ['', 'now copy your copy.', 'again. faster.', 'copy that.', 'and that.', 'last one. go.'][round] : `this is ${a(thing)}.`;
+            paint([]); await wait(round ? 750 : 350); if (me !== run) return;
+            paint(chain[round]); blip(520); await wait(LOOK[round]); if (me !== run) return;
+            strokes = []; live = null; left = 0; total = DRAW[round]; paint([]); mode = 'draw'; document.body.classList.add('drawing');
+            $('drawing').hidden = false; $('time').classList.remove('hot'); $('time').style.transform = 'scaleX(1)'; $('say').textContent = 'draw it.'; blip(780);
+        }
+        let ends = 0, ticked = 0;
+        function begin() { left = total; ends = performance.now() + total * 1000; ticked = 4; const me = run, r = round; const tick = t => { if (me !== run || mode !== 'draw' || r !== round) return; left = Math.max(.001, (ends - t) / 1000); $('time').style.transform = `scaleX(${left / total})`; const c = Math.ceil(left); if (c < ticked && c <= 3) { ticked = c; blip(300, .13); $('time').classList.add('hot'); } if (t >= ends) hand(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+        function hand() {
+            if (mode !== 'draw') return; if (!strokes.length) strokes = [[500, 500]];
+            mode = 'wait'; live = null; chain.push(strokes); round++;
+            if (round < LOOK.length) look(); else finish();
+        }
+
+        // ---- the playback: the same ink, flowing from each copy into the next
+        const DOTS = 1100;
+        function dots(list) {                                        // spread the ink evenly along the lines
+            let len = 0; const seg = [];
+            for (const s of list) { if (s.length < 4) seg.push([s[0], s[1], s[0], s[1], 1]), len += 1; for (let i = 2; i < s.length; i += 2) { const d = Math.hypot(s[i] - s[i - 2], s[i + 1] - s[i - 1]) || .01; seg.push([s[i - 2], s[i - 1], s[i], s[i + 1], d]); len += d; } }
+            const out = []; let k = 0, gone = 0;
+            for (let i = 0; i < DOTS; i++) { const w = (i + .5) / DOTS * len; while (k < seg.length - 1 && gone + seg[k][4] < w) gone += seg[k++][4]; const [x0, y0, x1, y1, d] = seg[k], t = Math.min(1, (w - gone) / d); out.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]); }
+            return out;
+        }
+        function pair(from, to) {                                    // give every dot somewhere near to go
+            const t = [...to], d = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+            for (let n = 0; n < 160000; n++) { const i = Math.random() * DOTS | 0, j = Math.random() * DOTS | 0; if (d(from[i], t[j]) + d(from[j], t[i]) < d(from[i], t[i]) + d(from[j], t[j])) [t[i], t[j]] = [t[j], t[i]]; }
+            return t;
+        }
+        const HOLD = 620, FLOW = 480, LAST = 1700, STEP = HOLD + FLOW, length = () => STEP * (chain.length - 1) + LAST;
+        function frame(x, t) {                                       // t: ms into the film
+            const n = chain.length, i = Math.min(n - 1, Math.floor(t / STEP)), into = t - i * STEP; x.clearRect(0, 0, 1000, 1000);
+            if (i === n - 1 || into < HOLD) { ink(x, chain[i]); return i; }
+            const u = (into - HOLD) / FLOW, e = u * u * (3 - 2 * u), A = cloud[i], B = cloud[i + 1], puff = Math.sin(Math.PI * u);
+            x.fillStyle = PEN; x.beginPath();
+            for (let k = 0; k < DOTS; k++) { const w = puff * 13, r = WIDTH / 2 * (1 - .25 * puff), px = A[k][0] + (B[k][0] - A[k][0]) * e + Math.sin(k * 12.9) * w, py = A[k][1] + (B[k][1] - A[k][1]) * e + Math.cos(k * 7.7) * w; x.moveTo(px + r, py); x.arc(px, py, r, 0, 7); }
+            x.fill(); return u < .5 ? i : i + 1;
+        }
+        let film = 0, last = '';
+        function finish() {
+            mode = 'end'; document.body.classList.remove('drawing'); $('drawing').hidden = true; $('end').hidden = false; $('time').style.transform = 'scaleX(0)';
+            cloud = [dots(chain[0])]; for (let i = 1; i < chain.length; i++) cloud.push(pair(cloud[i - 1], dots(chain[i])));
+            $('say').replaceChildren(`it was ${a(thing)}. now it's `, Object.assign(document.createElement('input'), { id: 'name', maxLength: 24, placeholder: 'you tell me', autocomplete: 'off', spellcheck: false, ariaLabel: 'what is it now?' }));
+            $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+            $('strip').replaceChildren(...chain.map((c, i) => { const b = document.createElement('button'), cv = document.createElement('canvas'); b.ariaLabel = i ? `copy ${i}` : 'the original'; b.append(cv); b.onclick = () => { film = performance.now() - i * STEP; }; return b; }));
+            [...$('strip').children].forEach((b, i) => ink(fit(b.firstChild, 100), chain[i], 34));
+            film = performance.now(); showing = -1; const me = run;
+            const play = t => { if (me !== run || mode !== 'end') return; const i = frame(fit(page), Math.max(0, t - film) % length()); if (i !== showing) { showing = i;[...$('strip').children].forEach((b, k) => b.className = k === i ? 'on' : ''); blip(260 + i * 60, .05); } requestAnimationFrame(play); };
+            requestAnimationFrame(play);
+        }
+
+        // ---- things to keep
+        const now = () => $('name').value.trim() || 'this';
+        function words(x, w, y, size) { x.fillStyle = '#111'; x.font = `700 ${size}px Inter, sans-serif`; x.textBaseline = 'alphabetic'; try { x.letterSpacing = -size * .04 + 'px'; } catch { } const one = `it was ${a(thing)}.`, two = `now it's ${now()}.`; let s = size; while (Math.max(x.measureText(one).width, x.measureText(two).width) > w - 120 && s > 20) x.font = `700 ${--s}px Inter, sans-serif`; x.fillText(one, 60, y); x.fillStyle = PEN; x.fillText(two, 60, y + size * 1.08); }
+        async function keep(blob, name, note) {
+            const file = new File([blob], name, { type: blob.type });
+            if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+            const url = URL.createObjectURL(blob), el = document.createElement(blob.type.startsWith('image') ? 'img' : 'video'); el.src = url; if (el.tagName === 'VIDEO') Object.assign(el, { controls: true, loop: true, muted: true, playsInline: true, autoplay: true }).style.width = '100%';
+            const link = Object.assign(document.createElement('a'), { href: url, download: name, textContent: 'download it' });
+            $('saved').hidden = false; $('saved').replaceChildren(link, ` ${note}`, el); $('saved').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        $('card').onclick = () => {
+            const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1600, 1000); words(x, 1600, 130, 84);
+            chain.forEach((s, i) => { const big = i === 0 || i === chain.length - 1, small = i - 1; x.save(); if (big) x.translate(i ? 1070 : 60, 330), x.scale(.47, .47); else x.translate(560 + small % 3 * 166, 400 + (small / 3 | 0) * 200), x.scale(.15, .15); ink(x, s, big ? 17 : 32); x.restore(); });
+            x.fillStyle = '#666'; x.font = '500 30px Inter, sans-serif'; try { x.letterSpacing = '0px'; } catch { } x.fillText('copy of a copy, raiyaanlikesbread.tech/copy', 60, 940);
+            c.toBlob(b => keep(b, 'copy-of-a-copy.png', 'or hold the picture to save it.'), 'image/png');
+        };
+        $('save').onclick = async () => {
+            const type = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t));
+            if (!type) { $('save').textContent = 'can\'t on this browser'; return; }
+            $('save').disabled = true; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'), small = document.createElement('canvas'); small.width = small.height = 1000; const sx = small.getContext('2d');
+            const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 8e6 }), parts = [], began = performance.now(), len = length(), me = run;
+            rec.ondataavailable = e => parts.push(e.data);
+            rec.onstop = () => { $('save').disabled = false; $('save').textContent = 'save the video'; if (me === run) keep(new Blob(parts, { type: type.split(';')[0] }), 'copy-of-a-copy.' + (type.includes('mp4') ? 'mp4' : 'webm'), 'here it is.'); };
+            const shoot = t => {
+                const at = Math.max(0, t - began); x.fillStyle = '#fff'; x.fillRect(0, 0, 1080, 1920); const i = frame(sx, Math.min(at, len - 1)); x.drawImage(small, 40, 480);
+                x.fillStyle = '#111'; x.font = '700 92px Inter, sans-serif'; if (i === chain.length - 1) words(x, 1080, 290, 92); else { try { x.letterSpacing = '-4px'; } catch { } x.fillText(i ? `copy ${i}.` : `this is ${a(thing)}.`, 60, 290); }
+                x.fillStyle = '#666'; x.font = '500 34px Inter, sans-serif'; try { x.letterSpacing = '0px'; } catch { } x.fillText('raiyaanlikesbread.tech/copy', 60, 1620);
+                $('save').textContent = `filming ${Math.min(99, Math.round(at / len * 100))}%`; if (at >= len || me !== run) return rec.stop(); requestAnimationFrame(shoot);
+            };
+            rec.start(); requestAnimationFrame(shoot);
+        };
+
+        $('go').onclick = () => { wake(); chain = [THINGS[thing]]; look(); };
+        $('again').onclick = () => { const seen = names.indexOf(thing); title(names[(seen + 1) % names.length]); wake(); look(); };
+        addEventListener('resize', () => { if (mode === 'draw') paint(strokes); });
+        title(names[0]); $('say').textContent = 'copy of a copy.';
+        {   // the start screen: a lobster having a bad day
+            const bend = (list, k) => list.filter((_, i) => i % 5 >= k - 1).map(s => s.map((v, i) => { const x = s[i & ~1], y = s[i | 1]; return i & 1 ? y + 34 * k * Math.cos(x / 130 + k) : 500 + (x - 500) * (1 - .05 * k) + 38 * k * Math.sin(y / 150 + k * .7); }));
+            chain = [THINGS.lobster]; for (let k = 1; k < 5; k++) chain.push(bend(THINGS.lobster, k));
+            cloud = [dots(chain[0])]; for (let i = 1; i < 5; i++) cloud.push(pair(cloud[i - 1], dots(chain[i])));
+            const me = run, t0 = performance.now(), show = t => { if (mode !== 'title' || me !== run) return; frame(fit(page), Math.max(0, t - t0) % length()); requestAnimationFrame(show); }; requestAnimationFrame(show);
+        }
+    }
+    </script>
+</body>
+
+</html>
