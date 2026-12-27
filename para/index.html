@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>para: buy the whole para</title>
+    <meta name="description" content="A property board game around Kolkata, for you and your friends.">
+    <!-- just for friends, so keep it out of search -->
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#2a4ec6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="para">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta property="og:title" content="para">
+    <meta property="og:description" content="Buy the whole para. A board game around Kolkata.">
+    <meta property="og:url" content="https://raiyaanlikesbread.tech/para/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://raiyaanlikesbread.tech/para/og.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="preload" as="font" type="font/woff2" href="fonts/baloo-latin-800.woff2" crossorigin>
+    <link rel="stylesheet" href="para.css">
+    <script type="module" src="js/main.js"></script>
+</head>
+
+<body data-screen="home">
+    <main id="home"></main>
+    <main id="lobby" hidden></main>
+    <main id="game" hidden>
+        <header id="people" aria-label="Players"></header>
+        <div id="table">
+            <div id="board">
+                <div id="mid"></div>
+                <div id="tokens" aria-hidden="true"></div>
+            </div>
+        </div>
+        <aside id="rail">
+            <section id="offers" class="pane"></section>
+            <section id="mine" class="pane"></section>
+            <section id="talk" class="pane">
+                <div class="tabs" role="tablist">
+                    <button role="tab" data-act="tab" data-v="chat" aria-selected="true">Chat</button>
+                    <button role="tab" data-act="tab" data-v="log" aria-selected="false">What happened</button>
+                </div>
+                <div id="chat" aria-live="polite"></div>
+                <div id="log" hidden></div>
+                <div id="react"></div>
+                <form id="say"><input name="m" maxlength="160" autocomplete="off" placeholder="Say something" aria-label="Chat message"><button class="round" aria-label="Send"></button></form>
+            </section>
+        </aside>
+        <nav id="dock" aria-label="Game"></nav>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="pop" hidden></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <div id="petals" aria-hidden="true"></div>
+    <noscript>This game needs JavaScript turned on.</noscript>
+</body>
+
+</html>
