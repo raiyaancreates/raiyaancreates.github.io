@@ -28,6 +28,7 @@ export function botStep(g, p, memory, nerve = 0.66) {
   const q = g.players[p];
   if (!g.canAct(p)) return false;
   if (memory.round !== g.round) { memory.round = g.round; memory.attacks = 0; memory.moves = 0; }
+  if (q.cards.length > 2 && g.trade(p)) return true;
   if (q.reserve > 0) {
     const plan = best(g, p, q.reserve);
     if (!plan) return false;

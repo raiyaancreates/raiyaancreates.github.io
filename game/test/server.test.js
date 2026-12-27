@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { WORLD } from '../shared/world.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
@@ -17,17 +18,18 @@ function client(name, code = '', token = '') {
   ws.on('message', (raw) => {
     const m = JSON.parse(raw); c.log.push(m);
     if (m.t === 'you') { c.me = m.player; c.token = m.token; c.code = m.code; }
-    if (m.t === 'state') { c.map = m.map; c.lands = m.lands; }
+    if (m.t === 'state') { c.lands = m.lands; }
     if (m.t === 'place') c.lands[m.l][1] = m.v;
     if (m.t === 'move') { c.lands[m.a][1] = m.at; c.lands[m.b][1] = m.bt; }
     if (m.t === 'atk') { c.lands[m.a][1] = m.at; c.lands[m.b][1] = m.bt; if (m.win) c.lands[m.b][0] = m.p; }
+    if (m.t === 'trade' && m.l >= 0) c.lands[m.l][1] = m.lv;
     c.on?.(m);
   });
   c.until = (f, ms = 8000) => new Promise((ok, no) => { const t0 = Date.now(), i = setInterval(() => { const m = c.log.find(f); if (m) { clearInterval(i); ok(m); } else if (Date.now() - t0 > ms) { clearInterval(i); no(new Error(`${name} waited for ${f}`)); } }, 10); });
   return c;
 }
 
-test('eight friends play a whole game and all see the same map', async () => {
+test('eight friends play a whole game and all see the same board', async () => {
   const host = client('Host'); await host.until((m) => m.t === 'you');
   const all = [host];
   for (let i = 1; i < 8; i++) { const c = client(`P${i}`, host.code); await c.until((m) => m.t === 'you'); all.push(c); }
@@ -37,16 +39,16 @@ test('eight friends play a whole game and all see the same map', async () => {
     if (m.t !== 'round') return;
     const inc = m.inc.find((i) => i.p === c.me); if (!inc) return;
     const mine = c.lands.map((l, i) => [l, i]).filter(([l]) => l[0] === c.me).map(([, i]) => i);
-    const a = mine.find((i) => c.map.lands[i].n.some((n) => c.lands[n][0] !== c.me)), b = c.map.lands[a]?.n.find((n) => c.lands[n][0] !== c.me);
+    const a = mine.find((i) => WORLD.lands[i].n.some((n) => c.lands[n][0] !== c.me)), b = WORLD.lands[a]?.n.find((n) => c.lands[n][0] !== c.me);
     if (a !== undefined) { c.say({ t: 'place', l: a, n: inc.reserve }); c.say({ t: 'go', a, b }); }
-    c.say({ t: 'done' });
+    c.say({ t: 'trade' }); c.say({ t: 'done' });
   };
   all[3].say({ t: 'start' }); // not the host: ignored
   host.say({ t: 'start' });
   await Promise.all(all.map((c) => c.until((m) => m.t === 'over', 20000)));
   for (const c of all) assert.deepEqual(c.lands, host.lands);
 
-  // Coming back with the same token gives the same seat and the same map.
+  // Coming back with the same token gives the same seat and the same board.
   const { token, me } = all[2]; all[2].ws.close();
   const back = client('P2', host.code, token); await back.until((m) => m.t === 'state');
   assert.equal(back.me, me); assert.deepEqual(back.lands, host.lands);

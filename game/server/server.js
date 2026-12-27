@@ -1,30 +1,39 @@
 // Serves the page and runs the rooms. Everything lives in memory: a restart ends the games in progress.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes, randomInt } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Game, MAX_PLAYERS } from '../shared/engine.js';
 import { botStep } from '../shared/bot.js';
 
 const ROOT = new URL('../', import.meta.url);
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
-const FILES = new Set(['index.html', 'client.js', 'style.css', 'shared/odds.js', 'shared/map.js', 'shared/engine.js', 'shared/bot.js']);
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp' };
+const FILES = new Set(['index.html', 'client.js', 'style.css', 'pieces.webp', 'shared/odds.js', 'shared/world.js', 'shared/engine.js', 'shared/bot.js']);
 const BOT_NAMES = ['Mango', 'Pickle', 'Biscuit', 'Noodle', 'Waffle', 'Pepper', 'Tofu', 'Toast'];
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 const EMOTES = 5, MAX_ROOMS = 500;
 const AWAY_LOBBY = 180000, AWAY_BOT = 8000, EMPTY_ROOM = 600000;
 
 const secure = () => randomInt(2 ** 32) / 2 ** 32;
-const rooms = new Map();
+const rooms = new Map(), cache = new Map();
 
 const http = createServer(async (req, res) => {
   let path = new URL(req.url, 'http://x').pathname.replace(/^\/(game\/)?/, '');
   if (path === 'health') return res.end('ok');
   if (path === '') path = 'index.html';
   if (!FILES.has(path)) { res.writeHead(404); return res.end('Not found'); }
-  const body = await readFile(new URL(path, ROOT));
-  res.writeHead(200, { 'content-type': TYPES[path.split('.').pop()], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
-  res.end(body);
+  let file = cache.get(path);
+  if (!file) {
+    const raw = await readFile(new URL(path, ROOT)), type = path.split('.').pop();
+    file = { raw, zip: type === 'webp' ? null : gzipSync(raw), type: TYPES[type], tag: `"${createHash('sha1').update(raw).digest('hex').slice(0, 16)}"` };
+    if (process.env.NODE_ENV !== 'development') cache.set(path, file);
+  }
+  const head = { 'content-type': file.type, 'cache-control': 'no-cache', etag: file.tag, vary: 'accept-encoding', 'x-content-type-options': 'nosniff' };
+  if (req.headers['if-none-match'] === file.tag) { res.writeHead(304, head); return res.end(); }
+  const zip = file.zip && /gzip/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, zip ? { ...head, 'content-encoding': 'gzip' } : head);
+  res.end(zip ? file.zip : file.raw);
 });
 
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(typeof m === 'string' ? m : JSON.stringify(m)); };
@@ -44,7 +53,7 @@ class Room {
       seats: this.seats.map((q) => ({ name: q.name, bot: q.bot, away: !q.bot && !q.ws, host: q === host, wins: q.wins, ready: q.ready })) });
   }
 
-  hello(q) { send(q.ws, { t: 'you', seat: this.seats.indexOf(q), token: q.token, code: this.code, player: q.player ?? -1 }); this.lobby(); if (this.game) send(q.ws, { t: 'state', ...this.game.snapshot() }); }
+  hello(q) { send(q.ws, { t: 'you', seat: this.seats.indexOf(q), token: q.token, code: this.code, player: q.player ?? -1 }); this.lobby(); if (this.game) send(q.ws, { t: 'state', ...this.game.snapshot(q.player) }); }
 
   join(ws, name, token) {
     let q = token && this.seats.find((s) => !s.bot && s.token === token);
@@ -87,13 +96,14 @@ class Room {
     if (this.playing() || this.seats.length < 2) return;
     this.again = 0;
     this.seats.forEach((q, i) => { q.player = i; q.ready = false; q.memory = {}; q.next = 0; });
-    this.game = new Game({ names: this.seats.map((q) => q.name), mode: this.mode, seed: randomInt(2 ** 31), random: secure, emit: (e) => this.event(e) });
+    this.game = new Game({ names: this.seats.map((q) => q.name), mode: this.mode, random: secure, emit: (e) => this.event(e) });
     for (const q of this.online()) send(q.ws, { t: 'you', seat: this.seats.indexOf(q), token: q.token, code: this.code, player: q.player });
-    this.all({ t: 'state', ...this.game.snapshot(), fresh: true });
+    for (const q of this.online()) send(q.ws, { t: 'state', ...this.game.snapshot(q.player), fresh: true });
     this.game.start();
   }
 
   event(e) {
+    if (e.to !== undefined) return send(this.seats.find((q) => q.player === e.to)?.ws, e); // cards are private
     if (e.t === 'over') { const w = this.seats.find((q) => q.player === e.winner); if (w) w.wins++; }
     if (e.t === 'round') for (const q of this.seats) q.next = Date.now() + (e.n === 1 ? 4500 : 900) + Math.random() * 2500; // let people look first
     this.all(e);
@@ -155,6 +165,7 @@ function handle(ws, m) {
     case 'place': if (!g?.place(p, m.l, m.n)) send(ws, { t: 'sync', l: m.l, v: g?.lands[m.l]?.t, o: g?.lands[m.l]?.o, reserve: g?.players[p]?.reserve ?? 0 }); break;
     case 'go': if (g && !(g.lands[m.b]?.o === p ? g.move(p, m.a, m.b) : g.attack(p, m.a, m.b))) send(ws, { t: 'nope', a: m.a }); break;
     case 'done': g?.done(p); break;
+    case 'trade': g?.trade(p); break;
     case 'emote': if (Number.isInteger(m.k) && m.k >= 0 && m.k < EMOTES && p >= 0 && Date.now() - (q.said || 0) > 900) { q.said = Date.now(); room.all({ t: 'emote', p, k: m.k }); } break;
     case 'ready': room.ready(q); break;
     case 'mode': if (isHost && !room.playing() && ['live', 'turns'].includes(m.mode)) { room.mode = m.mode; room.lobby(); } break;
