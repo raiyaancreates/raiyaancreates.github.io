@@ -17,14 +17,14 @@ export function startServer({ port = 0, origins = HOME, dev = false, room: roomO
     const path = new URL(req.url, 'http://x').pathname;
     if (path === '/health') return res.end('ok');
     if (dev) { // on your own machine the server also hands out the page
-      const file = { '/palao/': 'index.html', '/palao/app.js': 'app.js', '/palao/style.css': 'style.css' }[path];
+      const file = path === '/manhunt/' ? 'index.html' : path.match(/^\/manhunt\/((?:fonts\/)?[a-z0-9-]+\.(?:js|css|webp|woff2))$/)?.[1];
       if (file) try {
-        res.setHeader('content-type', { html: 'text/html', js: 'text/javascript', css: 'text/css' }[file.split('.').pop()] + '; charset=utf-8');
-        return res.end(await readFile(new URL(`../palao/${file}`, import.meta.url)));
+        res.setHeader('content-type', { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webp: 'image/webp', woff2: 'font/woff2' }[file.split('.').pop()]);
+        return res.end(await readFile(new URL(`../manhunt/${file}`, import.meta.url)));
       } catch { /* fall through to 404 */ }
     }
     res.statusCode = 404;
-    res.end('palao lives at raiyaanlikesbread.tech/palao');
+    res.end('this is the game server. play at raiyaanlikesbread.tech/manhunt');
   });
 
   const wss = new WebSocketServer({
@@ -103,5 +103,5 @@ export function startServer({ port = 0, origins = HOME, dev = false, room: roomO
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dev = process.argv.includes('--dev'); // serves the page too, and lets any origin in
   const { port } = await startServer({ port: +(process.env.PORT ?? 8787), dev });
-  console.log(dev ? `play at http://localhost:${port}/palao/` : `listening on ${port}`);
+  console.log(dev ? `play at http://localhost:${port}/manhunt/` : `listening on ${port}`);
 }

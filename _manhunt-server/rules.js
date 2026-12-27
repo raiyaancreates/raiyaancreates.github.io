@@ -3,7 +3,7 @@ import { STATIONS, NEXT, DIST } from './map.js';
 
 export const LENGTHS = {
   quick: { moves: 14, reveals: [3, 6, 9, 12, 14], tickets: { taxi: 8, bus: 5, metro: 3 }, doubles: 1, black: 3 },
-  classic: { moves: 24, reveals: [3, 8, 13, 18, 24], tickets: { taxi: 11, bus: 8, metro: 4 }, doubles: 2, black: 5 },
+  classic: { moves: 24, reveals: [3, 8, 13, 18, 24], tickets: { taxi: 10, bus: 8, metro: 4 }, doubles: 2, black: 5 },
 };
 export const MIN_START_GAP = 3; // the runner never starts closer than this to a chaser
 

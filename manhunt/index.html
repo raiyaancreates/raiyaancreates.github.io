@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+    <title>Manhunt</title>
+    <meta name="description" content="Mr. X is loose in London. One of you hides, the rest hunt by taxi, bus and Underground. Private rooms for you and your friends.">
+    <link rel="preload" as="image" href="board.webp">
+    <link rel="preload" as="font" type="font/woff2" href="fonts/barlow-condensed-latin-700-normal.woff2" crossorigin>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+    <meta name="theme-color" content="#10203f">
+    <meta property="og:title" content="Manhunt">
+    <meta property="og:description" content="Mr. X is loose in London. Come and catch him.">
+    <meta property="og:url" content="https://raiyaanlikesbread.tech/manhunt/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://raiyaanlikesbread.tech/images/manhunt.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <script data-goatcounter="https://raiyaanlikesbread.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="home">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-taxi" viewBox="0 0 32 20"><path d="M2 15v-4l3-1 3-6h13l4 6 5 1v4h-3a3.4 3.4 0 0 0-6.800 0H11.300a3.400 3.400 0 0 0-6.800 0zM9.500 10h5V5.800h-3zM16.500 10h5.600l-2.500-4.200h-3.100zM12.500 1.500h6V4h-6z" fill="currentColor" fill-rule="evenodd"/><circle cx="7.900" cy="15.500" r="2.500" fill="currentColor"/><circle cx="23.600" cy="15.500" r="2.500" fill="currentColor"/></symbol>
+        <symbol id="i-bus" viewBox="0 0 32 20"><path d="M3 1h25a1.500 1.500 0 0 1 1.500 1.500V16H26a3 3 0 0 0-6 0h-8a3 3 0 0 0-6 0H1.500V2.500A1.500 1.500 0 0 1 3 1zm.800 2.200V7h4.700V3.200zm6.300 0V7h4.700V3.200zm6.300 0V7h4.700V3.200zm6.300 0V7h4.800V3.200zM3.800 9.200V13h4.700V9.200zm6.300 0V13h4.700V9.200zm6.300 0V13h4.700V9.200zm6.300 0V13h4.800V9.200z" fill="currentColor" fill-rule="evenodd"/><circle cx="9" cy="16.500" r="2.300" fill="currentColor"/><circle cx="23" cy="16.500" r="2.300" fill="currentColor"/></symbol>
+        <symbol id="i-metro" viewBox="0 0 32 20"><path d="M10 1h12c2 0 3 1.500 3 3.500V14c0 1.700-1 2.500-2.500 2.500L25 19h-3l-2-2.500h-8L10 19H7l2.500-2.500C8 16.500 7 15.700 7 14V4.500C7 2.500 8 1 10 1zm-.500 3.500V9h5.700V4.500zm7.300 0V9h5.700V4.500zM11 11.500a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800zm10 0a1.400 1.400 0 1 0 0 2.800 1.400 1.400 0 0 0 0-2.800z" fill="currentColor" fill-rule="evenodd"/></symbol>
+        <symbol id="i-black" viewBox="0 0 32 20"><path d="M10 9l1.500-6.500c.300-1 1.200-1.500 2.200-1.200l2.300.700 2.300-.700c1-.300 1.900.200 2.200 1.200L22 9c3 .400 5 1.100 5 2 0 1.300-5 2.200-11 2.200S5 12.300 5 11c0-.900 2-1.600 5-2z" fill="currentColor"/><path d="M9.500 15h5l1.500 1 1.500-1h5l-1 2.700c-.300.900-1.100 1.300-2 1.300h-1.300c-.900 0-1.700-.600-2-1.400L16 17l-.200.600c-.300.800-1.100 1.400-2 1.400h-1.300c-.900 0-1.700-.400-2-1.300z" fill="currentColor"/></symbol>
+    </svg>
+
+    <div id="board" aria-label="Map of London"></div>
+
+    <main id="home">
+        <div class="lid">
+            <h1><small>Mr. X is loose in London</small>Manhunt</h1>
+        </div>
+        <form id="enter" class="sheet">
+            <label for="name">Your name</label>
+            <input id="name" maxlength="14" autocomplete="nickname" spellcheck="false" required>
+            <div id="fresh">
+                <button class="main" name="go" value="make">Make a private room</button>
+                <div class="or"><span>or join a friend's</span></div>
+                <div class="row">
+                    <input id="code" maxlength="4" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    <button name="go" value="join">Join</button>
+                </div>
+            </div>
+            <div id="invited" hidden>
+                <button class="main" name="go" value="join">Join room <span id="invcode"></span></button>
+                <button type="button" class="link" id="uninvite">Make my own instead</button>
+            </div>
+            <p><button type="button" class="link" data-help>How to play</button> <a href="/stuff/">Back to site</a></p>
+        </form>
+    </main>
+
+    <main id="lobby" hidden>
+        <div class="lid">
+            <h1><small>Private room</small><span id="bigcode"></span></h1>
+        </div>
+        <div class="sheet">
+            <button id="invite">Invite friends</button>
+            <h2>Who's here</h2>
+            <ul id="people"></ul>
+            <h2>This game</h2>
+            <div id="opts"></div>
+            <button class="main" id="start">Start the hunt</button>
+            <p id="waiting"></p>
+            <p><button class="link" data-help>How to play</button> <button class="link" data-leave>Leave</button></p>
+        </div>
+    </main>
+
+    <header id="top" hidden>
+        <div>
+            <h1 id="status" aria-live="polite"></h1>
+            <p id="sub"></p>
+        </div>
+        <div id="time" aria-label="Time left"></div>
+    </header>
+
+    <section id="travel" hidden>
+        <h2>Mr. X's travel log</h2>
+        <ol id="log"></ol>
+    </section>
+
+    <div id="tools" hidden>
+        <div id="key"></div>
+        <button id="fit">Whole map</button>
+        <button id="me">Find me</button>
+        <button data-help aria-label="How to play">?</button>
+    </div>
+
+    <section id="tray" hidden>
+        <div id="pick" hidden></div>
+        <div id="end" hidden></div>
+        <div id="cards"></div>
+    </section>
+
+    <p id="toast" role="status"></p>
+
+    <dialog id="help">
+        <h2>How to play</h2>
+        <p><b>One of you is Mr. X. Everyone else is a detective.</b> Mr. X moves in secret. The detectives only see which ticket was used.</p>
+        <p><b>Mr. X has to surface</b> after the moves with a ringed number in the travel log. That's your chance to close in.</p>
+        <p><b>The detectives win</b> by landing on Mr. X, or leaving him nowhere to go. <b>Mr. X wins</b> by lasting every move, or when no detective can move any more.</p>
+        <ul class="key">
+            <li><i class="tk taxi"><svg><use href="#i-taxi"/></svg></i> Yellow lines. Short hops, and every station has one.</li>
+            <li><i class="tk bus"><svg><use href="#i-bus"/></svg></i> Green lines. From stations with a green lower half.</li>
+            <li><i class="tk metro"><svg><use href="#i-metro"/></svg></i> Red dashed lines. From stations with a red number.</li>
+            <li><i class="tk black"><svg><use href="#i-black"/></svg></i> Mr. X only. Hides how he travelled, and works on the river.</li>
+        </ul>
+        <p>Detectives have limited tickets, so spend them carefully. Mr. X has all the normal tickets he needs, plus a few black ones and double moves.</p>
+        <p><b>To move,</b> tap a ringed station, then choose a ticket. Detectives can tap any other station to point it out to the team. Mr. X doesn't see that.</p>
+        <p><b>Shaded stations</b> are everywhere Mr. X could be, worked out from his tickets. Mr. X always sees them. Detectives only do with hints on.</p>
+        <p>Missing players are played by the computer.</p>
+        <button class="main" id="gotit">Got it</button>
+        <button class="link" id="quit" data-leave hidden>Leave this room</button>
+    </dialog>
+
+    <script src="app.js" type="module"></script>
+</body>
+
+</html>

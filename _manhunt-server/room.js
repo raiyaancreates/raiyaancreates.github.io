@@ -16,7 +16,7 @@ export class Room {
   constructor(code, { pace = DEFAULT_PACE, turn = TURN, away = AWAY, lobbyAway = LOBBY_AWAY, rng = Math.random } = {}) {
     Object.assign(this, { code, pace, turn, away, lobbyAway, rng });
     this.players = [];
-    this.opts = { runner: 'random', length: 'quick', pawns: 4, clues: true, timer: true };
+    this.opts = { runner: 'random', length: 'classic', pawns: 5, clues: false, timer: true };
     this.game = null;
     this.cast = null;       // { runner: playerId | null, pawns: [playerId | null] }, null = computer
     this.deadline = null;
