@@ -1,0 +1,16 @@
+{
+  "name": "palao-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live game server for palao, a hide and chase game across Kolkata",
+  "type": "module",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --dev",
+    "test": "node --test test/*.test.js",
+    "balance": "node test/balance.js"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}
