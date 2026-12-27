@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>grabland</title>
+<meta name="description" content="take the map from your friends. 2 to 8 players, six minutes, on your phone.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- When this page is hosted away from the game server, put its address here, e.g. wss://example.up.railway.app -->
+<meta name="game-server" content="">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 8a5 5 0 0 1 5-5h7v13H3z' fill='%23ff4b3e'/%3E%3Cpath d='M17 3h7a5 5 0 0 1 5 5v5H17z' fill='%232f7bff'/%3E%3Cpath d='M3 18h12v11H8a5 5 0 0 1-5-5z' fill='%23ffc21a'/%3E%3Cpath d='M17 15h12v9a5 5 0 0 1-5 5h-7z' fill='%2319b96b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+<canvas id="c" aria-label="Game map"></canvas>
+
+<main>
+  <header class="game">
+    <div class="line"><b id="round"></b><span id="goal"></span></div>
+    <ul id="who"></ul>
+    <div id="clock"><i></i></div>
+  </header>
+
+  <div id="zone"></div>
+
+  <footer class="game">
+    <button id="say" class="round" aria-label="React">☺</button>
+    <div id="hand"><b id="reserve">0</b><p id="hint"></p><div id="gain" aria-hidden="true"><span id="gainText"></span><span id="die"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div></div>
+    <button id="done">Done</button>
+    <div id="emotes" hidden></div>
+  </footer>
+
+  <form class="home" id="home">
+    <h1>grabland</h1>
+    <p>Take the map from your friends.</p>
+    <input id="name" maxlength="10" placeholder="Your name" autocomplete="nickname" autocapitalize="words" enterkeyhint="go" aria-label="Your name">
+    <button id="make" class="big">Make a room</button>
+    <div id="codeRow"><input id="code" maxlength="4" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button type="button" id="join">Join</button></div>
+    <p id="homeNote" role="status"></p>
+  </form>
+
+  <section class="lobby">
+    <div class="line"><h2>Room <span id="roomCode"></span></h2><button id="leave" class="text">Leave</button></div>
+    <ul id="seats"></ul>
+    <div id="hostTools">
+      <div class="seg" role="group" aria-label="How to play"><button data-mode="live">All at once</button><button data-mode="turns">Take turns</button></div>
+      <div class="bots"><button id="botLess" class="round" aria-label="Remove a bot">−</button><span>Bots</span><button id="botMore" class="round" aria-label="Add a bot">+</button></div>
+    </div>
+    <p id="modeNote"></p>
+    <div class="pair"><button id="invite" class="big soft">Invite friends</button><button id="start" class="big">Start</button></div>
+  </section>
+
+  <section id="end">
+    <h2 id="endTitle"></h2>
+    <ul id="awards"></ul>
+    <button id="again" class="big">Play again</button>
+    <button id="endLeave" class="text">Leave room</button>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script type="module" src="client.js"></script>
+</body>
+</html>
